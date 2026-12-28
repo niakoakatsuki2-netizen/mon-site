@@ -1,11 +1,11 @@
-// Configuration du stockage en ligne.
+// Configuration du stockage en ligne (Supabase).
 //
-// Remplis ces deux valeurs avec celles de ton projet Supabase
-// (Supabase > Project Settings > API Keys : Project URL et anon public key).
-// Le site fonctionne aussi sans ces valeurs : les pixels restent alors
-// enregistrés seulement dans le navigateur (mode local).
+// Ces deux valeurs sont publiques : elles sont faites pour être vues par le
+// navigateur. La sécurité est assurée par les règles (RLS) de la table pixels.
+// Si tu vides ces valeurs, le site repasse en mode local (pixels dans le
+// navigateur seulement).
 
 window.SITE_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://ylpljjcjhpjwcmbsihnl.supabase.co",
+  supabaseAnonKey: "sb_publishable_jk7lkhBSM2apvh_ywN9KTg_DAfCS34V"
 };
