@@ -200,7 +200,7 @@
     if (!w || !h) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#0b1220";
+    ctx.fillStyle = "#111118";
     ctx.fillRect(0, 0, w, h);
 
     var s = state.cam.scale;
@@ -213,7 +213,7 @@
 
     // Grille
     if (s >= 6) {
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.13)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (var gx = minX; gx <= maxX + 1; gx++) {
@@ -230,7 +230,7 @@
     }
 
     // Axes du point (0, 0)
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     var ax = Math.round(ox) + 0.5;
