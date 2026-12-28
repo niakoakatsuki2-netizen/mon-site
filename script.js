@@ -12,6 +12,8 @@
   ];
   var STORAGE_LOCAL = "pixel-local-data";
   var STORAGE_PSEUDO = "pixel-pseudo";
+  var STORAGE_SESSION = "pixel-account";
+  var STORAGE_FLASH = "pixel-flash";
   var MIN_SCALE = 3;
   var MAX_SCALE = 96;
   var DEFAULT_SCALE = 24;
@@ -38,6 +40,32 @@
     }
   }
 
+  function storageRemove(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (err) {
+      /* stockage indisponible : on ignore */
+    }
+  }
+
+  function readStoredAccount() {
+    if (!REMOTE) return null;
+    var raw = storageGet(STORAGE_SESSION);
+    if (!raw) return null;
+    try {
+      var a = JSON.parse(raw);
+      if (!a || typeof a.token !== "string" || typeof a.username !== "string" || typeof a.account_id !== "string") return null;
+      return {
+        token: a.token,
+        username: a.username,
+        account_id: a.account_id,
+        is_admin: Boolean(a.is_admin)
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
   var canvas = $("#canvas");
   var ctx = canvas.getContext("2d");
   var wrap = $("#canvas-wrap");
@@ -51,11 +79,24 @@
   var resetViewBtn = $("#reset-view");
   var statusEl = $("#status");
   var tipEl = $("#tip");
-  var modal = $("#pseudo-modal");
-  var pseudoForm = $("#pseudo-form");
-  var pseudoInput = $("#pseudo-input");
-  var pseudoCancel = $("#pseudo-cancel");
-  var pseudoTitle = $("#pseudo-title");
+  var modal = $("#account-modal");
+  var accountForm = $("#account-form");
+  var accountTitle = $("#account-title");
+  var accountText = $("#account-text");
+  var accountTabs = $("#account-tabs");
+  var accountUsername = $("#account-username");
+  var accountPasswordField = $("#account-password-field");
+  var accountPassword = $("#account-password");
+  var accountError = $("#account-error");
+  var accountCancel = $("#account-cancel");
+  var accountSubmit = $("#account-submit");
+  var profileModal = $("#profile-modal");
+  var profileName = $("#profile-name");
+  var profileBadge = $("#profile-badge");
+  var profileText = $("#profile-text");
+  var profileLogout = $("#profile-logout");
+  var profileClose = $("#profile-close");
+  var toastEl = $("#toast");
 
   var state = {
     pixels: new Map(),
@@ -63,6 +104,8 @@
     tool: "paint",
     color: COLORS[3],
     pseudo: storageGet(STORAGE_PSEUDO) || "",
+    account: readStoredAccount(),
+    accountMode: "signup",
     viewW: 0,
     viewH: 0,
     viewInit: false,
@@ -80,6 +123,7 @@
 
   var active = new Map();
   var rafId = 0;
+  var toastTimer = null;
 
   function keyOf(x, y) {
     return x + "," + y;
@@ -228,6 +272,54 @@
     statusEl.className = "status status--" + status;
   }
 
+  /* ---------- Compte ---------- */
+
+  var USERNAME_RE = /^[A-Za-z0-9_-]{3,24}$/;
+
+  function isAdmin() {
+    return Boolean(REMOTE && state.account && state.account.is_admin);
+  }
+
+  function canModify(pixel) {
+    if (!REMOTE) return true;
+    if (!state.account) return false;
+    return isAdmin() || Boolean(pixel && pixel.account_id === state.account.account_id);
+  }
+
+  function myName() {
+    return REMOTE ? (state.account ? state.account.username : "") : state.pseudo;
+  }
+
+  function toast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.hidden = true;
+    }, 2800);
+  }
+
+  function showAccountError(message) {
+    accountError.textContent = message;
+    accountError.hidden = false;
+  }
+
+  function refreshAccountButton() {
+    var name = REMOTE ? (state.account ? state.account.username : "") : state.pseudo;
+    if (name) {
+      pseudoBtn.textContent = name + (isAdmin() ? " · Admin" : "");
+      pseudoBtn.classList.remove("pseudo-btn--empty");
+      pseudoBtn.classList.toggle("pseudo-btn--admin", isAdmin());
+      pseudoBtn.title = "Mon compte";
+    } else {
+      pseudoBtn.textContent = "Se connecter";
+      pseudoBtn.classList.remove("pseudo-btn--admin");
+      pseudoBtn.classList.add("pseudo-btn--empty");
+      pseudoBtn.title = "Créer un compte ou se connecter";
+    }
+  }
+
   /* ---------- Enregistrement des pixels ---------- */
 
   function paintCell(x, y) {
@@ -235,19 +327,32 @@
     var key = keyOf(x, y);
 
     if (state.tool === "erase") {
-      var had = state.pixels.delete(key);
-      var wasPending = state.pending.delete(key);
-      if (!had && !wasPending) return;
-      state.pendingDeletes.add(key);
+      var target = state.pixels.get(key);
+      if (!target) return;
+      if (!canModify(target)) {
+        toast("Ce pixel appartient à " + (target.author || "quelqu'un d'autre") + ".");
+        return;
+      }
+      state.pixels.delete(key);
+      if (!state.pending.delete(key)) {
+        state.pendingDeletes.add(key);
+      }
     } else {
-      if (!state.pseudo) return;
+      if (!myName()) return;
       var existing = state.pixels.get(key);
-      if (existing && existing.color === state.color && existing.author === state.pseudo) return;
+      if (existing) {
+        if (!canModify(existing)) {
+          toast("Ce pixel appartient à " + (existing.author || "quelqu'un d'autre") + ".");
+          return;
+        }
+        if (existing.color === state.color && existing.author === myName()) return;
+      }
       var row = {
         x: x,
         y: y,
         color: state.color,
-        author: state.pseudo,
+        author: myName(),
+        account_id: REMOTE && state.account ? state.account.account_id : null,
         updated_at: new Date().toISOString()
       };
       state.pixels.set(key, row);
@@ -329,13 +434,50 @@
     }, FLUSH_DELAY);
   }
 
+  function restoreCells(cells) {
+    if (!state.client || !cells || !cells.length) return;
+    cells.forEach(function (c) {
+      var key = keyOf(c.x, c.y);
+      if (state.pending.has(key) || state.pendingDeletes.has(key)) return;
+      state.pixels.delete(key);
+      state.client
+        .from("pixels")
+        .select("x,y,color,author,account_id")
+        .eq("x", c.x)
+        .eq("y", c.y)
+        .maybeSingle()
+        .then(function (res) {
+          if (res.data) applyRemoteRow(res.data);
+          requestDraw();
+        });
+    });
+    requestDraw();
+  }
+
+  function lostSession(message) {
+    state.pending.clear();
+    state.pendingDeletes.clear();
+    try {
+      sessionStorage.setItem(STORAGE_FLASH, message);
+    } catch (err) {
+      /* ignore */
+    }
+    window.location.reload();
+  }
+
   function flush() {
     if (!state.client) return;
     if (state.pending.size === 0 && state.pendingDeletes.size === 0) return;
+    if (REMOTE && !state.account) {
+      state.pending.clear();
+      state.pendingDeletes.clear();
+      return;
+    }
 
+    var token = state.account ? state.account.token : "";
     var rows = [];
     state.pending.forEach(function (row) {
-      rows.push(row);
+      rows.push({ x: row.x, y: row.y, color: row.color });
     });
     var dels = [];
     state.pendingDeletes.forEach(function (key) {
@@ -348,28 +490,37 @@
 
     if (rows.length) {
       work = work.then(function () {
-        return state.client
-          .from("pixels")
-          .upsert(rows, { onConflict: "x,y" })
-          .then(function (res) {
-            if (res.error) throw res.error;
-          });
+        return state.client.rpc("pixel_upsert", { p_token: token, p_rows: rows }).then(function (res) {
+          if (res.error) throw res.error;
+          var data = res.data || {};
+          if (data.error) {
+            var err = new Error(data.error);
+            err.session = /^Session/.test(data.error);
+            throw err;
+          }
+          if (data.refused && data.refused.length) restoreCells(data.refused);
+        });
       });
     }
 
-    dels.forEach(function (key) {
-      var parts = key.split(",");
-      work = work.then(function () {
-        return state.client
-          .from("pixels")
-          .delete()
-          .eq("x", Number(parts[0]))
-          .eq("y", Number(parts[1]))
-          .then(function (res) {
-            if (res.error) throw res.error;
-          });
+    if (dels.length) {
+      var cells = dels.map(function (key) {
+        var parts = key.split(",");
+        return { x: Number(parts[0]), y: Number(parts[1]) };
       });
-    });
+      work = work.then(function () {
+        return state.client.rpc("pixel_delete_cells", { p_token: token, p_cells: cells }).then(function (res) {
+          if (res.error) throw res.error;
+          var data = res.data || {};
+          if (data.error) {
+            var err = new Error(data.error);
+            err.session = /^Session/.test(data.error);
+            throw err;
+          }
+          if (data.refused && data.refused.length) restoreCells(data.refused);
+        });
+      });
+    }
 
     work
       .then(function () {
@@ -378,6 +529,10 @@
         }
       })
       .catch(function (err) {
+        if (err && err.session) {
+          lostSession(err.message || "Session expirée. Reconnecte-toi.");
+          return;
+        }
         console.warn("Envoi impossible :", err);
         setStatus("offline");
         rows.forEach(function (row) {
@@ -385,7 +540,7 @@
           if (!state.pending.has(key)) state.pending.set(key, row);
         });
         dels.forEach(function (key) {
-          if (!state.pending.has(key)) state.pendingDeletes.add(key);
+          if (!state.pendingDeletes.has(key)) state.pendingDeletes.add(key);
         });
         if (!state.flushRetry) {
           state.flushRetry = setTimeout(function () {
@@ -400,7 +555,13 @@
     if (!row || typeof row.x !== "number" || typeof row.y !== "number") return;
     var key = keyOf(row.x, row.y);
     if (state.pending.has(key) || state.pendingDeletes.has(key)) return;
-    state.pixels.set(key, { x: row.x, y: row.y, color: row.color, author: row.author });
+    state.pixels.set(key, {
+      x: row.x,
+      y: row.y,
+      color: row.color,
+      author: row.author,
+      account_id: row.account_id || null
+    });
     requestDraw();
   }
 
@@ -410,13 +571,34 @@
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
+    // Vérifier le compte enregistré dans ce navigateur
+    if (state.account) {
+      state.client
+        .rpc("account_me", { p_token: state.account.token })
+        .then(function (res) {
+          if (res.error || !res.data || res.data.error) {
+            clearAccount(false);
+            openAccountModal("login", "Session expirée. Reconnecte-toi.");
+            return;
+          }
+          state.account.username = res.data.username;
+          state.account.account_id = res.data.account_id;
+          state.account.is_admin = Boolean(res.data.is_admin);
+          storageSet(STORAGE_SESSION, JSON.stringify(state.account));
+          refreshAccountButton();
+        })
+        .catch(function () {
+          /* réseau indisponible : on garde le compte enregistré */
+        });
+    }
+
     // Charger tous les pixels (par pages de 1000)
     var PAGE = 1000;
     var from = 0;
     function loadPage() {
       return state.client
         .from("pixels")
-        .select("x,y,color,author")
+        .select("x,y,color,author,account_id")
         .order("x", { ascending: true })
         .order("y", { ascending: true })
         .range(from, from + PAGE - 1)
@@ -472,40 +654,177 @@
 
   /* ---------- Souris et tactile ---------- */
 
-  function openPseudoModal(required) {
-    pseudoTitle.textContent = state.pseudo ? "Change ton pseudo" : "Quel est ton pseudo ?";
-    pseudoInput.value = state.pseudo;
-    pseudoCancel.hidden = Boolean(required) || !state.pseudo;
+  /* ---------- Fenêtre de compte ---------- */
+
+  function applyAccountMode() {
+    var isLogin = state.accountMode === "login";
+    accountTitle.textContent = isLogin ? "Connecte-toi" : "Crée ton compte";
+    accountText.textContent = isLogin
+      ? "Entre ton nom de compte et ton mot de passe."
+      : "Ton nom de compte sera affiché sur tes pixels. Choisis aussi un mot de passe.";
+    accountSubmit.textContent = isLogin ? "Se connecter" : "Créer mon compte";
+    accountPassword.setAttribute("autocomplete", isLogin ? "current-password" : "new-password");
+    accountTabs.querySelectorAll(".tab").forEach(function (tab) {
+      var on = tab.getAttribute("data-mode") === state.accountMode;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  function openAccountModal(mode, message) {
+    accountError.hidden = true;
+    accountError.textContent = "";
+    accountUsername.value = "";
+    accountPassword.value = "";
+    accountCancel.hidden = false;
     modal.hidden = false;
+
+    if (!REMOTE) {
+      accountTitle.textContent = state.pseudo ? "Change ton pseudo" : "Quel est ton pseudo ?";
+      accountText.textContent = "Mode local : tes pixels restent dans ce navigateur.";
+      accountTabs.hidden = true;
+      accountPasswordField.hidden = true;
+      accountUsername.placeholder = "Ex. : Alice";
+      accountSubmit.textContent = "C'est parti";
+      accountUsername.value = state.pseudo;
+      setTimeout(function () {
+        accountUsername.focus();
+        accountUsername.select();
+      }, 30);
+      return;
+    }
+
+    accountTabs.hidden = false;
+    accountPasswordField.hidden = false;
+    accountUsername.placeholder = "Nom de compte";
+    state.accountMode = mode === "login" ? "login" : "signup";
+    applyAccountMode();
+    if (message) accountText.textContent = message;
     setTimeout(function () {
-      pseudoInput.focus();
-      pseudoInput.select();
+      accountUsername.focus();
     }, 30);
   }
 
-  function closePseudoModal() {
+  function closeAccountModal() {
     modal.hidden = true;
   }
 
-  function savePseudo(value) {
-    var clean = String(value || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
-    if (!clean) return false;
-    state.pseudo = clean;
-    storageSet(STORAGE_PSEUDO, clean);
-    pseudoBtn.textContent = "Pseudo : " + clean;
-    pseudoBtn.classList.remove("pseudo-btn--empty");
-    pseudoBtn.title = "Changer de pseudo";
-    return true;
+  function acceptAccount(data) {
+    state.account = {
+      token: data.token,
+      username: data.username,
+      account_id: data.account_id,
+      is_admin: Boolean(data.is_admin)
+    };
+    storageSet(STORAGE_SESSION, JSON.stringify(state.account));
+    closeAccountModal();
+    profileModal.hidden = true;
+    refreshAccountButton();
+    toast("Bienvenue " + state.account.username + " !");
+    requestDraw();
   }
 
-  function ensurePseudo() {
+  function clearAccount(callServer) {
+    if (callServer && REMOTE && state.account && state.client) {
+      state.client
+        .rpc("account_logout", { p_token: state.account.token })
+        .then(function () {}, function () {});
+    }
+    state.account = null;
+    storageRemove(STORAGE_SESSION);
+    refreshAccountButton();
+    requestDraw();
+  }
+
+  function openProfileModal() {
+    if (!REMOTE || !state.account) {
+      openAccountModal("signup");
+      return;
+    }
+    profileName.textContent = state.account.username;
+    profileBadge.hidden = !state.account.is_admin;
+    profileText.textContent = state.account.is_admin
+      ? "Tu es administrateur : tu peux effacer les pixels de tout le monde."
+      : "Tes pixels sont protégés : seul toi peux les modifier ou les effacer.";
+    profileModal.hidden = false;
+  }
+
+  function submitAccount(e) {
+    e.preventDefault();
+
+    if (!REMOTE) {
+      var pseudo = accountUsername.value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+      if (!pseudo) {
+        accountUsername.focus();
+        return;
+      }
+      state.pseudo = pseudo;
+      storageSet(STORAGE_PSEUDO, pseudo);
+      refreshAccountButton();
+      closeAccountModal();
+      toast("Bienvenue " + pseudo + " !");
+      return;
+    }
+
+    if (accountSubmit.disabled) return;
+    var username = accountUsername.value.trim();
+    var password = accountPassword.value;
+
+    if (!USERNAME_RE.test(username)) {
+      showAccountError("Le nom de compte doit faire 3 à 24 caractères : lettres, chiffres, _ ou -.");
+      accountUsername.focus();
+      return;
+    }
+    if (password.length < 6) {
+      showAccountError("Le mot de passe doit faire au moins 6 caractères.");
+      accountPassword.focus();
+      return;
+    }
+    if (password.length > 72) {
+      showAccountError("Le mot de passe doit faire au plus 72 caractères.");
+      accountPassword.focus();
+      return;
+    }
+    if (!state.client) {
+      showAccountError("Connexion au serveur impossible. Réessaie.");
+      return;
+    }
+
+    accountError.hidden = true;
+    accountSubmit.disabled = true;
+    var fn = state.accountMode === "login" ? "account_login" : "account_signup";
+    state.client
+      .rpc(fn, { p_username: username, p_password: password })
+      .then(function (res) {
+        accountSubmit.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          showAccountError(data.error);
+          return;
+        }
+        acceptAccount(data);
+      })
+      .catch(function (err) {
+        accountSubmit.disabled = false;
+        console.warn("Compte :", err);
+        showAccountError("Connexion au serveur impossible. Réessaie.");
+      });
+  }
+
+  function ensureCanDraw() {
+    if (REMOTE) {
+      if (state.account) return true;
+      openAccountModal("signup", "Il faut un compte pour dessiner. Crée-le, ou connecte-toi.");
+      return false;
+    }
     if (state.pseudo) return true;
-    openPseudoModal(true);
+    openAccountModal("signup");
     return false;
   }
 
   function startDraw(x, y) {
-    if (!ensurePseudo()) return;
+    if (!ensureCanDraw()) return;
     var c = cellAt(x, y);
     if (!c) return;
     state.gesture = { type: "draw", x: c.x, y: c.y };
@@ -795,22 +1114,40 @@
     resetViewBtn.addEventListener("click", resetView);
 
     pseudoBtn.addEventListener("click", function () {
-      openPseudoModal(false);
-    });
-
-    pseudoCancel.addEventListener("click", closePseudoModal);
-
-    pseudoForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      if (savePseudo(pseudoInput.value)) {
-        closePseudoModal();
+      if (REMOTE && state.account) {
+        openProfileModal();
       } else {
-        pseudoInput.focus();
+        openAccountModal("signup");
       }
     });
 
-    pseudoInput.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !pseudoCancel.hidden) closePseudoModal();
+    accountCancel.addEventListener("click", closeAccountModal);
+    accountForm.addEventListener("submit", submitAccount);
+
+    accountTabs.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest(".tab") : null;
+      if (!btn) return;
+      state.accountMode = btn.getAttribute("data-mode") === "login" ? "login" : "signup";
+      applyAccountMode();
+      accountError.hidden = true;
+      accountError.textContent = "";
+    });
+
+    profileClose.addEventListener("click", function () {
+      profileModal.hidden = true;
+    });
+
+    profileLogout.addEventListener("click", function () {
+      if (REMOTE && state.account) {
+        if (state.pending.size || state.pendingDeletes.size) flush();
+        clearAccount(true);
+      } else {
+        state.pseudo = "";
+        storageRemove(STORAGE_PSEUDO);
+        refreshAccountButton();
+      }
+      profileModal.hidden = true;
+      toast("Déconnecté.");
     });
 
     window.addEventListener("keydown", function (e) {
@@ -835,7 +1172,8 @@
         state.tool = state.tool === "erase" ? "paint" : "erase";
         refreshToolButtons();
       } else if (e.key === "Escape") {
-        if (!modal.hidden && !pseudoCancel.hidden) closePseudoModal();
+        if (!modal.hidden) closeAccountModal();
+        if (!profileModal.hidden) profileModal.hidden = true;
       }
     });
 
@@ -876,11 +1214,7 @@
 
   function init() {
     bindUI();
-    if (state.pseudo) {
-      pseudoBtn.textContent = "Pseudo : " + state.pseudo;
-      pseudoBtn.classList.remove("pseudo-btn--empty");
-      pseudoBtn.title = "Changer de pseudo";
-    }
+    refreshAccountButton();
     resizeCanvas();
     setStatus(REMOTE ? "connecting" : "local");
 
@@ -891,8 +1225,18 @@
       requestDraw();
     }
 
-    if (!state.pseudo) {
-      openPseudoModal(true);
+    var flash = "";
+    try {
+      flash = sessionStorage.getItem(STORAGE_FLASH) || "";
+      sessionStorage.removeItem(STORAGE_FLASH);
+    } catch (err) {
+      /* ignore */
+    }
+    if (flash) toast(flash);
+
+    var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
+    if (!hasAccount) {
+      openAccountModal("signup");
     }
   }
 

@@ -161,6 +161,11 @@ body {
   font-weight: 600;
 }
 
+.pseudo-btn--admin {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
 .zoom-label {
   min-width: 3.2rem;
   text-align: center;
@@ -324,7 +329,8 @@ body {
   color: var(--muted);
 }
 
-.modal-card input[type="text"] {
+.modal-card input[type="text"],
+.modal-card input[type="password"] {
   font: inherit;
   font-size: 1rem;
   padding: 0.55rem 0.7rem;
@@ -334,7 +340,8 @@ body {
   color: var(--text);
 }
 
-.modal-card input[type="text"]:focus {
+.modal-card input[type="text"]:focus,
+.modal-card input[type="password"]:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   border-color: transparent;
@@ -365,4 +372,102 @@ body {
   background: transparent;
   color: var(--text);
   border-color: var(--line);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* --- Compte --- */
+
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.tabs[hidden] {
+  display: none;
+}
+
+.tab {
+  flex: 1;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.tab.is-active {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--muted);
+  font-weight: 600;
+}
+
+#account-password-field {
+  display: flex;
+}
+
+#account-password-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+#account-password-field[hidden] {
+  display: none;
+}
+
+.form-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.form-error[hidden] {
+  display: none;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.badge[hidden] {
+  display: none;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: min(90vw, 28rem);
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.toast[hidden] {
+  display: none;
 }

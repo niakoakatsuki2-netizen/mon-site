@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Pixel libre — toile infinie</title>
   <meta name="description" content="Toile de pixels infinie : dessine et signe tes pixels avec ton pseudo.">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -32,7 +32,7 @@
         <button id="reset-view" class="tool-btn" type="button" title="Recentrer sur le point de départ">Recentrer</button>
       </div>
 
-      <button id="pseudo-btn" class="pseudo-btn pseudo-btn--empty" type="button">Choisir un pseudo</button>
+      <button id="pseudo-btn" class="pseudo-btn pseudo-btn--empty" type="button">Se connecter</button>
     </header>
 
     <main id="canvas-wrap">
@@ -46,20 +46,42 @@
     </main>
   </div>
 
-  <div id="pseudo-modal" class="modal" hidden>
-    <form id="pseudo-form" class="modal-card" autocomplete="off">
-      <h2 id="pseudo-title">Quel est ton pseudo ?</h2>
-      <p class="modal-text">Il sera affiché sur les pixels que tu dessines.</p>
-      <input id="pseudo-input" type="text" maxlength="24" minlength="1" required placeholder="Ex. : Alice" aria-label="Pseudo">
+  <div id="account-modal" class="modal" hidden>
+    <form id="account-form" class="modal-card" autocomplete="off">
+      <h2 id="account-title">Crée ton compte</h2>
+      <p id="account-text" class="modal-text">Ton nom de compte sera affiché sur tes pixels. Choisis aussi un mot de passe.</p>
+      <div id="account-tabs" class="tabs" role="tablist" aria-label="Compte">
+        <button type="button" class="tab is-active" data-mode="signup" role="tab" aria-selected="true">Créer un compte</button>
+        <button type="button" class="tab" data-mode="login" role="tab" aria-selected="false">Se connecter</button>
+      </div>
+      <input id="account-username" type="text" maxlength="24" required placeholder="Nom de compte" aria-label="Nom de compte" autocomplete="username">
+      <div id="account-password-field">
+        <input id="account-password" type="password" maxlength="72" required placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="new-password">
+      </div>
+      <p id="account-error" class="form-error" role="alert" hidden></p>
       <div class="modal-actions">
-        <button id="pseudo-cancel" class="btn btn-ghost" type="button" hidden>Annuler</button>
-        <button class="btn btn-primary" type="submit">C'est parti</button>
+        <button id="account-cancel" class="btn btn-ghost" type="button">Annuler</button>
+        <button id="account-submit" class="btn btn-primary" type="submit">Créer mon compte</button>
       </div>
     </form>
   </div>
 
+  <div id="profile-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-name">
+      <h2 id="profile-name">Compte</h2>
+      <p class="modal-text"><span id="profile-badge" class="badge" hidden>Administrateur</span></p>
+      <p id="profile-text" class="modal-text"></p>
+      <div class="modal-actions">
+        <button id="profile-logout" class="btn btn-ghost" type="button">Se déconnecter</button>
+        <button id="profile-close" class="btn btn-primary" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=3"></script>
-  <script src="script.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
