@@ -118,5 +118,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=15`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=16`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

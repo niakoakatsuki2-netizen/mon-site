@@ -1304,10 +1304,10 @@
   /* ---------- Le tableau des souvenirs ---------- */
 
   var BOARD_DIMS = {
-    postit: { w: 190, h: 190 },
-    photo: { w: 210, h: 252 },
-    letter: { w: 190, h: 130 },
-    audio: { w: 250, h: 86 }
+    postit: { w: 320, h: 320 },
+    photo: { w: 360, h: 432 },
+    letter: { w: 320, h: 218 },
+    audio: { w: 420, h: 145 }
   };
   var POSTIT_COLORS = ["#f7e27a", "#f9b8c8", "#b8e0c2", "#bcd8f7", "#d9c2f0", "#f9c49a"];
   var BOARD_MIN_SCALE = 0.2;
@@ -1608,31 +1608,31 @@
       bctx.shadowBlur = 0;
       bctx.shadowOffsetY = 0;
       bctx.beginPath();
-      bctx.moveTo(w / 2 - 24, h / 2);
-      bctx.lineTo(w / 2, h / 2 - 24);
+      bctx.moveTo(w / 2 - 40, h / 2);
+      bctx.lineTo(w / 2, h / 2 - 40);
       bctx.lineTo(w / 2, h / 2);
       bctx.closePath();
       bctx.fillStyle = "rgba(0, 0, 0, 0.12)";
       bctx.fill();
       bctx.fillStyle = "#18181b";
-      bctx.font = "600 16px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      bctx.font = "600 27px system-ui, -apple-system, 'Segoe UI', sans-serif";
       bctx.textAlign = "left";
       bctx.textBaseline = "top";
-      var lines = wrapCanvasText(bctx, String(item.body || ""), w - 32, 7);
+      var lines = wrapCanvasText(bctx, String(item.body || ""), w - 52, 7);
       for (var i = 0; i < lines.length; i++) {
-        bctx.fillText(lines[i], -w / 2 + 16, -h / 2 + 22 + i * 22);
+        bctx.fillText(lines[i], -w / 2 + 26, -h / 2 + 36 + i * 37);
       }
-      bctx.font = "500 11px ui-monospace, Menlo, monospace";
+      bctx.font = "500 18px ui-monospace, Menlo, monospace";
       bctx.fillStyle = "rgba(24, 24, 27, 0.58)";
       bctx.textAlign = "right";
       bctx.textBaseline = "bottom";
-      bctx.fillText(String(item.owner_name || ""), w / 2 - 28, h / 2 - 10);
+      bctx.fillText(String(item.owner_name || ""), w / 2 - 44, h / 2 - 16);
       bctx.restore();
       return;
     }
 
     if (item.type === "photo") {
-      var pad = 15;
+      var pad = 26;
       var imgSize = w - pad * 2;
       bctx.shadowColor = "rgba(0, 0, 0, 0.55)";
       bctx.shadowBlur = 24;
@@ -1659,17 +1659,17 @@
         bctx.fillStyle = "#d6d2c8";
         bctx.fillRect(x0, y0, imgSize, imgSize);
         bctx.fillStyle = "#8a867c";
-        bctx.font = "500 13px system-ui, sans-serif";
+        bctx.font = "500 22px system-ui, sans-serif";
         bctx.textAlign = "center";
         bctx.textBaseline = "middle";
         bctx.fillText("Photo…", 0, y0 + imgSize / 2);
       }
       bctx.restore();
       bctx.fillStyle = "#57534e";
-      bctx.font = "500 12px system-ui, sans-serif";
+      bctx.font = "500 20px system-ui, sans-serif";
       bctx.textAlign = "center";
       bctx.textBaseline = "middle";
-      bctx.fillText("souvenir · " + shortDate(item.created_at), 0, h / 2 - 27);
+      bctx.fillText("souvenir · " + shortDate(item.created_at), 0, h / 2 - 46);
       bctx.restore();
       return;
     }
@@ -1685,85 +1685,85 @@
       bctx.shadowBlur = 0;
       bctx.shadowOffsetY = 0;
       bctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
-      bctx.lineWidth = 1.5;
+      bctx.lineWidth = 2.5;
       bctx.beginPath();
-      bctx.moveTo(-w / 2 + 2, -h / 2 + 1);
-      bctx.lineTo(0, 9);
-      bctx.lineTo(w / 2 - 2, -h / 2 + 1);
+      bctx.moveTo(-w / 2 + 3, -h / 2 + 2);
+      bctx.lineTo(0, 15);
+      bctx.lineTo(w / 2 - 3, -h / 2 + 2);
       bctx.stroke();
       bctx.beginPath();
-      bctx.arc(0, 7, 15, 0, Math.PI * 2);
+      bctx.arc(0, 12, 26, 0, Math.PI * 2);
       bctx.fillStyle = "#18181b";
       bctx.fill();
       bctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
-      bctx.lineWidth = 1.2;
+      bctx.lineWidth = 2;
       bctx.stroke();
       bctx.fillStyle = "#ffffff";
-      bctx.font = "600 14px system-ui, sans-serif";
+      bctx.font = "600 24px system-ui, sans-serif";
       bctx.textAlign = "center";
       bctx.textBaseline = "middle";
-      bctx.fillText("✉", 0, 8);
+      bctx.fillText("✉", 0, 13);
       bctx.fillStyle = "#292524";
-      bctx.font = "600 13px system-ui, sans-serif";
+      bctx.font = "600 22px system-ui, sans-serif";
       bctx.textBaseline = "bottom";
-      bctx.fillText("Pour " + String(item.recipient_name || "?"), 0, h / 2 - 12);
+      bctx.fillText("Pour " + String(item.recipient_name || "?"), 0, h / 2 - 20);
       bctx.textAlign = "left";
       bctx.textBaseline = "top";
       if (item.opened) {
         bctx.fillStyle = "rgba(41, 37, 36, 0.6)";
-        bctx.font = "500 10px ui-monospace, Menlo, monospace";
-        bctx.fillText("OUVERTE", -w / 2 + 10, -h / 2 + 10);
+        bctx.font = "500 16px ui-monospace, Menlo, monospace";
+        bctx.fillText("OUVERTE", -w / 2 + 16, -h / 2 + 16);
       } else if (item.is_recipient) {
         bctx.fillStyle = "#18181b";
-        bctx.font = "700 10px ui-monospace, Menlo, monospace";
-        bctx.fillText("POUR TOI", -w / 2 + 10, -h / 2 + 10);
+        bctx.font = "700 16px ui-monospace, Menlo, monospace";
+        bctx.fillText("POUR TOI", -w / 2 + 16, -h / 2 + 16);
       }
       bctx.restore();
       return;
     }
 
     if (item.type === "audio") {
-      roundRect(bctx, -w / 2, -h / 2, w, h, 18);
+      roundRect(bctx, -w / 2, -h / 2, w, h, 30);
       bctx.fillStyle = "#16161b";
       bctx.fill();
       bctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
-      bctx.lineWidth = 1.4;
+      bctx.lineWidth = 2.2;
       bctx.stroke();
-      var bx = -w / 2 + 40;
+      var bx = -w / 2 + 66;
       bctx.beginPath();
-      bctx.arc(bx, 0, 20, 0, Math.PI * 2);
+      bctx.arc(bx, 0, 34, 0, Math.PI * 2);
       bctx.fillStyle = "#f4f4f5";
       bctx.fill();
       bctx.fillStyle = "#0a0a0b";
       if (state.board.playingId === item.id) {
-        bctx.fillRect(bx - 6, -7, 4, 14);
-        bctx.fillRect(bx + 2, -7, 4, 14);
+        bctx.fillRect(bx - 10, -12, 7, 24);
+        bctx.fillRect(bx + 3, -12, 7, 24);
       } else {
         bctx.beginPath();
-        bctx.moveTo(bx - 5, -8);
-        bctx.lineTo(bx + 8, 0);
-        bctx.lineTo(bx - 5, 8);
+        bctx.moveTo(bx - 8, -13);
+        bctx.lineTo(bx + 13, 0);
+        bctx.lineTo(bx - 8, 13);
         bctx.closePath();
         bctx.fill();
       }
       var seed = 0;
       var idStr = String(item.id || "");
       for (var q = 0; q < idStr.length; q++) seed = (seed * 31 + idStr.charCodeAt(q)) % 9973;
-      var barX = -w / 2 + 74;
+      var barX = -w / 2 + 122;
       for (var b = 0; b < 16; b++) {
-        var bh = 6 + ((seed * (b * 7 + 11)) % 20);
+        var bh = 10 + ((seed * (b * 7 + 11)) % 34);
         bctx.fillStyle = "rgba(255, 255, 255, " + (0.4 + ((b * 5 + seed) % 5) * 0.1) + ")";
-        roundRect(bctx, barX + b * 8.4, -9 - bh / 2, 3.4, bh, 1.7);
+        roundRect(bctx, barX + b * 13.2, -14 - bh / 2, 5.5, bh, 2.7);
         bctx.fill();
       }
       bctx.fillStyle = "#c9c9d1";
-      bctx.font = "500 11.5px system-ui, sans-serif";
+      bctx.font = "500 19px system-ui, sans-serif";
       bctx.textAlign = "left";
       bctx.textBaseline = "middle";
       bctx.fillText(
         "Son de " + String(item.owner_name || "") + (item.duration ? " · " + formatDuration(item.duration) : ""),
         barX,
-        22
+        38
       );
       bctx.restore();
       return;
@@ -2652,7 +2652,7 @@
             p_x: c.x,
             p_y: c.y,
             p_rotation: rotation,
-            p_width: isPhoto ? 210 : 250,
+            p_width: isPhoto ? 360 : 420,
             p_media_path: path,
             p_duration: isPhoto ? null : Number(c.duration) || 0
           });
