@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Pixel libre — toile infinie</title>
   <meta name="description" content="Toile de pixels infinie : dessine et signe tes pixels avec ton pseudo.">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -66,13 +66,14 @@
           <span class="platform-desc">D'autres plateformes arrivent.</span>
         </div>
       </div>
+      <button id="menu-account" class="pseudo-btn menu-account pseudo-btn--empty" type="button">Se connecter</button>
     </div>
   </div>
 
   <div id="account-modal" class="modal" hidden>
     <form id="account-form" class="modal-card" autocomplete="off">
       <h2 id="account-title">Crée ton compte</h2>
-      <p id="account-text" class="modal-text">Ton nom de compte sera affiché sur tes pixels. Choisis aussi un mot de passe.</p>
+      <p id="account-text" class="modal-text">Ton nom de compte sera affiché sur tes créations. Choisis aussi un mot de passe.</p>
       <div id="account-tabs" class="tabs" role="tablist" aria-label="Compte">
         <button type="button" class="tab is-active" data-mode="signup" role="tab" aria-selected="true">Créer un compte</button>
         <button type="button" class="tab" data-mode="login" role="tab" aria-selected="false">Se connecter</button>
@@ -104,7 +105,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=5"></script>
-  <script src="script.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>

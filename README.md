@@ -23,7 +23,10 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 
 - **Menu des plateformes** : à l'arrivée, le site affiche un menu avec les
   plateformes disponibles. Pour l'instant il y a seulement « Pixel ».
-  Cliquer sur Pixel ouvre la toile (et la fenêtre de compte si besoin).
+  Le compte est pour tout le site : la fenêtre de compte s'ouvre dès
+  l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
+  les plateformes. Un bouton de compte est aussi dans le menu.
+  Cliquer sur Pixel ouvre la toile.
   Pour ajouter une plateforme plus tard : ajouter une carte avec
   `data-platform="nom"` dans `#platform-menu` (index.html) et traiter ce nom
   dans `enterPlatform` (script.js).
@@ -70,5 +73,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=5`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=6`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

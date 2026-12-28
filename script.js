@@ -98,6 +98,7 @@
   var profileClose = $("#profile-close");
   var toastEl = $("#toast");
   var platformMenu = $("#platform-menu");
+  var menuAccountBtn = $("#menu-account");
 
   var state = {
     pixels: new Map(),
@@ -119,8 +120,6 @@
     flushRetry: null,
     saveTimer: null,
     client: null,
-    entered: false,
-    pendingAccountMsg: "",
     status: REMOTE ? "connecting" : "local"
   };
 
@@ -310,17 +309,20 @@
 
   function refreshAccountButton() {
     var name = REMOTE ? (state.account ? state.account.username : "") : state.pseudo;
-    if (name) {
-      pseudoBtn.textContent = name + (isAdmin() ? " · Admin" : "");
-      pseudoBtn.classList.remove("pseudo-btn--empty");
-      pseudoBtn.classList.toggle("pseudo-btn--admin", isAdmin());
-      pseudoBtn.title = "Mon compte";
-    } else {
-      pseudoBtn.textContent = "Se connecter";
-      pseudoBtn.classList.remove("pseudo-btn--admin");
-      pseudoBtn.classList.add("pseudo-btn--empty");
-      pseudoBtn.title = "Créer un compte ou se connecter";
-    }
+    [pseudoBtn, menuAccountBtn].forEach(function (btn) {
+      if (!btn) return;
+      if (name) {
+        btn.textContent = name + (isAdmin() ? " · Admin" : "");
+        btn.classList.remove("pseudo-btn--empty");
+        btn.classList.toggle("pseudo-btn--admin", isAdmin());
+        btn.title = "Mon compte";
+      } else {
+        btn.textContent = "Se connecter";
+        btn.classList.remove("pseudo-btn--admin");
+        btn.classList.add("pseudo-btn--empty");
+        btn.title = "Créer un compte ou se connecter";
+      }
+    });
   }
 
   /* ---------- Enregistrement des pixels ---------- */
@@ -581,11 +583,7 @@
         .then(function (res) {
           if (res.error || !res.data || res.data.error) {
             clearAccount(false);
-            if (state.entered) {
-              openAccountModal("login", "Session expirée. Reconnecte-toi.");
-            } else {
-              state.pendingAccountMsg = "Session expirée. Reconnecte-toi.";
-            }
+            openAccountModal("login", "Session expirée. Reconnecte-toi.");
             return;
           }
           state.account.username = res.data.username;
@@ -668,7 +666,7 @@
     accountTitle.textContent = isLogin ? "Connecte-toi" : "Crée ton compte";
     accountText.textContent = isLogin
       ? "Entre ton nom de compte et ton mot de passe."
-      : "Ton nom de compte sera affiché sur tes pixels. Choisis aussi un mot de passe.";
+      : "Ton nom de compte sera affiché sur tes créations. Choisis aussi un mot de passe.";
     accountSubmit.textContent = isLogin ? "Se connecter" : "Créer mon compte";
     accountPassword.setAttribute("autocomplete", isLogin ? "current-password" : "new-password");
     accountTabs.querySelectorAll(".tab").forEach(function (tab) {
@@ -1120,13 +1118,16 @@
 
     resetViewBtn.addEventListener("click", resetView);
 
-    pseudoBtn.addEventListener("click", function () {
+    function onAccountButton() {
       if (REMOTE && state.account) {
         openProfileModal();
       } else {
         openAccountModal("signup");
       }
-    });
+    }
+
+    pseudoBtn.addEventListener("click", onAccountButton);
+    menuAccountBtn.addEventListener("click", onAccountButton);
 
     accountCancel.addEventListener("click", closeAccountModal);
     accountForm.addEventListener("submit", submitAccount);
@@ -1227,16 +1228,11 @@
 
   function enterPlatform(name) {
     if (name !== "pixel") return;
-    state.entered = true;
     platformMenu.hidden = true;
     var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
     if (!hasAccount) {
-      var msg = state.pendingAccountMsg || "";
-      openAccountModal(msg ? "login" : "signup", msg);
-    } else if (state.pendingAccountMsg) {
-      toast(state.pendingAccountMsg);
+      openAccountModal("signup");
     }
-    state.pendingAccountMsg = "";
     requestDraw();
   }
 
@@ -1263,6 +1259,10 @@
     if (flash) toast(flash);
 
     platformMenu.hidden = false;
+    var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
+    if (!hasAccount) {
+      openAccountModal("signup");
+    }
   }
 
   if (document.readyState === "loading") {

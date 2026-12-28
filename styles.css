@@ -294,7 +294,7 @@ body {
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -456,7 +456,7 @@ body {
   left: 50%;
   bottom: 1.4rem;
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 40;
   max-width: min(90vw, 28rem);
   padding: 0.5rem 0.9rem;
   border-radius: 0.5rem;
@@ -568,4 +568,9 @@ body {
 .platform-desc {
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.menu-account {
+  margin-left: 0;
+  margin-top: 0.5rem;
 }
