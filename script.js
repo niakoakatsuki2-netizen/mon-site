@@ -3150,6 +3150,7 @@
       state.html.pages = [];
       state.html.pagesLoaded = true;
       renderCreativity();
+      renderHomeSearch();
       if (done) done();
       return;
     }
@@ -3162,12 +3163,14 @@
         state.html.pages = data.pages || [];
         state.html.pagesLoaded = true;
         renderCreativity();
+        renderHomeSearch();
         if (done) done();
       })
       .catch(function (err) {
         console.warn("Expériences :", err);
         state.html.pagesLoaded = true;
         renderCreativity();
+        renderHomeSearch();
         if (done) done();
       });
   }
@@ -3234,22 +3237,26 @@
   function renderHomeSearch() {
     var raw = homeSearchInput.value.trim();
     var q = normalizeText(raw);
-    if (!q) {
-      homeSearchResults.hidden = true;
-      homeSearchResults.innerHTML = "";
-      return;
-    }
-    var pages = state.html.pages || [];
-    var hits = pages
-      .filter(function (p) {
-        return normalizeText(p.title).indexOf(q) !== -1 || normalizeText(p.owner_name).indexOf(q) !== -1;
-      })
-      .slice(0, 8);
+    var pages = (state.html.pages || []).slice();
+    pages.sort(function (a, b) {
+      return String(b.created_at).localeCompare(String(a.created_at));
+    });
+    var hits = q
+      ? pages.filter(function (p) {
+          return normalizeText(p.title).indexOf(q) !== -1 || normalizeText(p.owner_name).indexOf(q) !== -1;
+        })
+      : pages;
     homeSearchResults.hidden = false;
     homeSearchResults.innerHTML = "";
     var title = document.createElement("p");
     title.className = "friend-subtitle";
-    title.textContent = hits.length ? "Expériences trouvées" : "Aucune expérience trouvée pour « " + raw + " »";
+    if (q) {
+      title.textContent = hits.length ? "Expériences trouvées" : "Aucune expérience trouvée pour « " + raw + " »";
+    } else {
+      title.textContent = hits.length
+        ? "Toutes les expériences (" + hits.length + ")"
+        : "Aucune expérience publiée pour l'instant";
+    }
     homeSearchResults.appendChild(title);
     hits.forEach(function (p) {
       var btn = document.createElement("button");
@@ -3275,12 +3282,8 @@
   }
 
   function runHomeSearch(force) {
-    if (!homeSearchInput.value.trim()) {
-      homeSearchResults.hidden = true;
-      homeSearchResults.innerHTML = "";
-      return;
-    }
     if (!REMOTE || !state.client) {
+      renderHomeSearch();
       if (force) toast("La recherche a besoin de la connexion au serveur.");
       return;
     }
