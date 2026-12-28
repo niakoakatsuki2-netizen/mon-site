@@ -12,21 +12,31 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 
 - `index.html` : page d'accueil (menu des plateformes) et canevas
 - `styles.css` : styles de l'interface
-- `script.js` : dessin, zoom, déplacement, comptes, enregistrement
+- `script.js` : dessin, zoom, déplacement, comptes, discussion anonyme, enregistrement
 - `config.js` : adresse et clé publique du stockage en ligne (Supabase)
 - `supabase-setup.sql` : script SQL de la table `pixels` (déjà exécuté)
 - `accounts-setup.sql` : script SQL des comptes et de la protection des pixels
   (déjà exécuté)
+- `chat-setup.sql` : script SQL des salons et des messages de la discussion
+  anonyme (déjà exécuté)
 - `README.md` : ce fichier
 
 ## Comment ça marche
 
-- **Menu des plateformes** : à l'arrivée, le site affiche un menu avec les
-  plateformes disponibles. Pour l'instant il y a seulement « Pixel ».
+- **Menu des plateformes** : à l'arrivée, le site (Platfull, « Le réseau social
+  créé par vous. ») affiche un menu avec les plateformes disponibles :
+  « Pixel » (la toile) et « Discussion anonyme ».
   Le compte est pour tout le site : la fenêtre de compte s'ouvre dès
   l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
   les plateformes. Un bouton de compte est aussi dans le menu.
-  Cliquer sur Pixel ouvre la toile.
+  Le bouton « Plateformes » en haut à gauche ramène au menu.
+- **Discussion anonyme** : on crée un salon avec un nom (3 à 24 caractères)
+  et un code secret (4 à 32 caractères). Pour inviter quelqu'un, il faut lui
+  donner le nom et le code du salon ; il choisit « Rejoindre un salon ».
+  Dans le salon, on apparaît sous un surnom au hasard (« Anonyme 123 ») :
+  les autres ne voient pas le nom du compte. Les messages sont lus toutes
+  les 3 secondes environ. Un salon sans activité depuis 7 jours est supprimé
+  avec ses messages. Les codes des salons sont chiffrés (bcrypt).
   Pour ajouter une plateforme plus tard : ajouter une carte avec
   `data-platform="nom"` dans `#platform-menu` (index.html) et traiter ce nom
   dans `enterPlatform` (script.js).
@@ -73,5 +83,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=6`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=7`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

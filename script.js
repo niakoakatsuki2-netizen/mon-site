@@ -99,6 +99,27 @@
   var toastEl = $("#toast");
   var platformMenu = $("#platform-menu");
   var menuAccountBtn = $("#menu-account");
+  var menuBtn = $("#menu-btn");
+  var appEl = $("#app");
+  var chatView = $("#chat-view");
+  var chatJoin = $("#chat-join");
+  var chatRoom = $("#chat-room");
+  var chatForm = $("#chat-form");
+  var chatTabs = $("#chat-tabs");
+  var chatTitle = $("#chat-title");
+  var chatText = $("#chat-text");
+  var chatName = $("#chat-name");
+  var chatCode = $("#chat-code");
+  var chatError = $("#chat-error");
+  var chatSubmit = $("#chat-submit");
+  var chatRoomName = $("#chat-room-name");
+  var chatAlias = $("#chat-alias");
+  var chatMessages = $("#chat-messages");
+  var chatEmpty = $("#chat-empty");
+  var chatLeave = $("#chat-leave");
+  var chatSendForm = $("#chat-send-form");
+  var chatInput = $("#chat-input");
+  var chatSend = $("#chat-send");
 
   var state = {
     pixels: new Map(),
@@ -120,6 +141,15 @@
     flushRetry: null,
     saveTimer: null,
     client: null,
+    chat: {
+      mode: "create",
+      room: null,
+      alias: "",
+      lastId: 0,
+      pollBusy: false,
+      pollTimer: null,
+      sending: false
+    },
     status: REMOTE ? "connecting" : "local"
   };
 
@@ -817,15 +847,270 @@
       });
   }
 
-  function ensureCanDraw() {
+  function ensureAccount(message) {
     if (REMOTE) {
       if (state.account) return true;
-      openAccountModal("signup", "Il faut un compte pour dessiner. Crée-le, ou connecte-toi.");
+      openAccountModal("signup", message || "Il faut un compte pour continuer. Crée-le, ou connecte-toi.");
       return false;
     }
     if (state.pseudo) return true;
     openAccountModal("signup");
     return false;
+  }
+
+  function ensureCanDraw() {
+    return ensureAccount("Il faut un compte pour dessiner. Crée-le, ou connecte-toi.");
+  }
+
+  /* ---------- Discussion anonyme ---------- */
+
+  function showChatError(message) {
+    chatError.textContent = message;
+    chatError.hidden = false;
+  }
+
+  function applyChatMode() {
+    var isJoin = state.chat.mode === "join";
+    chatTitle.textContent = isJoin ? "Rejoindre un salon" : "Créer un salon";
+    chatText.textContent = isJoin
+      ? "Entre le nom et le code du salon que tu veux rejoindre."
+      : "Choisis un nom et un code secrets. Partage-les à tes amis pour qu'ils rejoignent le salon.";
+    chatSubmit.textContent = isJoin ? "Rejoindre" : "Créer le salon";
+    chatTabs.querySelectorAll(".tab").forEach(function (tab) {
+      var on = tab.getAttribute("data-chat-mode") === state.chat.mode;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  function stopChatPoll() {
+    if (state.chat.pollTimer) {
+      clearInterval(state.chat.pollTimer);
+      state.chat.pollTimer = null;
+    }
+  }
+
+  function leaveRoom() {
+    stopChatPoll();
+    state.chat.room = null;
+    state.chat.lastId = 0;
+    state.chat.pollBusy = false;
+    state.chat.sending = false;
+    chatMessages.innerHTML = "";
+    chatMessages.appendChild(chatEmpty);
+    chatEmpty.hidden = false;
+    chatInput.value = "";
+    chatRoom.hidden = true;
+    chatJoin.hidden = false;
+  }
+
+  function aliasFor(roomId) {
+    var key = "chat-alias-" + roomId;
+    var alias = "";
+    try {
+      alias = sessionStorage.getItem(key) || "";
+    } catch (err) {
+      alias = "";
+    }
+    if (!alias) {
+      alias = "Anonyme " + (100 + Math.floor(Math.random() * 900));
+      try {
+        sessionStorage.setItem(key, alias);
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    return alias;
+  }
+
+  function joinRoom(room) {
+    stopChatPoll();
+    state.chat.room = { id: room.id, name: room.name };
+    state.chat.alias = aliasFor(room.id);
+    state.chat.lastId = 0;
+    state.chat.pollBusy = false;
+    chatError.hidden = true;
+    chatMessages.innerHTML = "";
+    chatMessages.appendChild(chatEmpty);
+    chatEmpty.hidden = false;
+    chatRoomName.textContent = "Salon « " + room.name + " »";
+    chatAlias.textContent = "Tu apparais comme " + state.chat.alias + ". Les autres ne voient pas ton compte.";
+    chatJoin.hidden = true;
+    chatRoom.hidden = false;
+    chatCode.value = "";
+    chatName.value = "";
+    state.chat.pollTimer = setInterval(pollChat, 2500);
+    pollChat();
+    setTimeout(function () {
+      chatInput.focus();
+    }, 30);
+  }
+
+  function formatTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function addChatMessage(msg) {
+    if (!msg || typeof msg.id !== "number" || msg.id <= state.chat.lastId) return;
+    state.chat.lastId = msg.id;
+    var box = document.createElement("div");
+    box.className = "chat-msg" + (msg.alias === state.chat.alias ? " chat-msg--mine" : "");
+    var head = document.createElement("div");
+    head.className = "chat-msg-head";
+    var who = document.createElement("span");
+    who.textContent = String(msg.alias || "Anonyme");
+    var when = document.createElement("span");
+    when.textContent = formatTime(msg.created_at);
+    head.appendChild(who);
+    head.appendChild(when);
+    var body = document.createElement("p");
+    body.className = "chat-msg-body";
+    body.textContent = String(msg.body || "");
+    box.appendChild(head);
+    box.appendChild(body);
+    chatMessages.appendChild(box);
+    chatEmpty.hidden = true;
+  }
+
+  function pollChat() {
+    if (!state.client || !state.account || !state.chat.room || state.chat.pollBusy) return;
+    state.chat.pollBusy = true;
+    state.client
+      .rpc("chat_read", {
+        p_token: state.account.token,
+        p_room_id: state.chat.room.id,
+        p_after: state.chat.lastId
+      })
+      .then(function (res) {
+        state.chat.pollBusy = false;
+        if (!state.chat.room) return;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            leaveRoom();
+            lostSession(data.error);
+            return;
+          }
+          if (/n'existe plus/.test(data.error)) {
+            toast(data.error);
+            leaveRoom();
+          }
+          return;
+        }
+        var list = data.messages || [];
+        if (!list.length) return;
+        var nearBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60;
+        list.forEach(addChatMessage);
+        if (nearBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
+      })
+      .catch(function (err) {
+        state.chat.pollBusy = false;
+        console.warn("Discussion :", err);
+      });
+  }
+
+  function sendChat(e) {
+    e.preventDefault();
+    if (state.chat.sending || !state.chat.room || !state.client || !state.account) return;
+    var text = chatInput.value.trim();
+    if (!text) {
+      chatInput.focus();
+      return;
+    }
+    state.chat.sending = true;
+    chatSend.disabled = true;
+    state.client
+      .rpc("chat_send", {
+        p_token: state.account.token,
+        p_room_id: state.chat.room.id,
+        p_alias: state.chat.alias,
+        p_body: text
+      })
+      .then(function (res) {
+        state.chat.sending = false;
+        chatSend.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            leaveRoom();
+            lostSession(data.error);
+            return;
+          }
+          if (/n'existe plus/.test(data.error)) {
+            toast(data.error);
+            leaveRoom();
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        chatInput.value = "";
+        if (data.message) {
+          addChatMessage(data.message);
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        chatInput.focus();
+      })
+      .catch(function (err) {
+        state.chat.sending = false;
+        chatSend.disabled = false;
+        console.warn("Envoi du message impossible :", err);
+        toast("Message non envoyé. Vérifie ta connexion.");
+      });
+  }
+
+  function submitChat(e) {
+    e.preventDefault();
+    chatError.hidden = true;
+    if (!REMOTE) {
+      showChatError("La discussion a besoin de la connexion au serveur. Réessaie plus tard.");
+      return;
+    }
+    if (!ensureAccount("Il faut un compte pour discuter. Crée-le, ou connecte-toi.")) return;
+    if (chatSubmit.disabled) return;
+    var name = chatName.value.trim();
+    var code = chatCode.value;
+    if (name.length < 3 || name.length > 24) {
+      showChatError("Le nom du salon doit faire 3 à 24 caractères.");
+      chatName.focus();
+      return;
+    }
+    if (code.length < 4 || code.length > 32) {
+      showChatError("Le code du salon doit faire 4 à 32 caractères.");
+      chatCode.focus();
+      return;
+    }
+    if (!state.client || !state.account) {
+      showChatError("Connexion au serveur impossible. Réessaie.");
+      return;
+    }
+    chatSubmit.disabled = true;
+    var fn = state.chat.mode === "join" ? "chat_join_room" : "chat_create_room";
+    state.client
+      .rpc(fn, { p_token: state.account.token, p_name: name, p_code: code })
+      .then(function (res) {
+        chatSubmit.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          showChatError(data.error);
+          return;
+        }
+        if (data.room) joinRoom(data.room);
+      })
+      .catch(function (err) {
+        chatSubmit.disabled = false;
+        console.warn("Salon :", err);
+        showChatError("Connexion au serveur impossible. Réessaie.");
+      });
   }
 
   function startDraw(x, y) {
@@ -1147,11 +1432,28 @@
       enterPlatform(card.getAttribute("data-platform"));
     });
 
+    menuBtn.addEventListener("click", openMenu);
+    chatForm.addEventListener("submit", submitChat);
+    chatSendForm.addEventListener("submit", sendChat);
+    chatLeave.addEventListener("click", function () {
+      leaveRoom();
+      chatName.focus();
+    });
+    chatTabs.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest(".tab") : null;
+      if (!btn) return;
+      state.chat.mode = btn.getAttribute("data-chat-mode") === "join" ? "join" : "create";
+      applyChatMode();
+      chatError.hidden = true;
+      chatError.textContent = "";
+    });
+
     profileClose.addEventListener("click", function () {
       profileModal.hidden = true;
     });
 
     profileLogout.addEventListener("click", function () {
+      if (state.chat.room) leaveRoom();
       if (REMOTE && state.account) {
         if (state.pending.size || state.pendingDeletes.size) flush();
         clearAccount(true);
@@ -1167,6 +1469,7 @@
     window.addEventListener("keydown", function (e) {
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea") return;
+      if (appEl.getAttribute("data-view") === "chat") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -1226,13 +1529,38 @@
 
   /* ---------- Démarrage ---------- */
 
+  function showView(view) {
+    appEl.setAttribute("data-view", view);
+    wrap.hidden = view !== "pixel";
+    chatView.hidden = view !== "chat";
+  }
+
   function enterPlatform(name) {
-    if (name !== "pixel") return;
+    if (name !== "pixel" && name !== "chat") return;
     platformMenu.hidden = true;
-    var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
-    if (!hasAccount) {
+    showView(name);
+    if (REMOTE && !state.account) {
+      openAccountModal("signup");
+    } else if (name === "pixel" && !state.account && !state.pseudo) {
       openAccountModal("signup");
     }
+    if (name === "chat") {
+      applyChatMode();
+      if (!state.chat.room) {
+        chatJoin.hidden = false;
+        chatRoom.hidden = true;
+      }
+    } else {
+      requestDraw();
+    }
+  }
+
+  function openMenu() {
+    if (state.chat.room) leaveRoom();
+    stopChatPoll();
+    showView("pixel");
+    platformMenu.hidden = false;
+    refreshAccountButton();
     requestDraw();
   }
 
@@ -1258,6 +1586,7 @@
     }
     if (flash) toast(flash);
 
+    showView("pixel");
     platformMenu.hidden = false;
     var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
     if (!hasAccount) {

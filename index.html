@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Pixel libre — toile infinie</title>
-  <meta name="description" content="Toile de pixels infinie : dessine et signe tes pixels avec ton pseudo.">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <title>Platfull — le réseau social créé par vous</title>
+  <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie et discute anonymement dans des salons privés.">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -13,8 +13,9 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-name">Pixel libre</span>
+        <span class="brand-name">Platfull</span>
       </div>
+      <button id="menu-btn" class="tool-btn" type="button" title="Retour au menu des plateformes">Plateformes</button>
 
       <div class="tools" role="toolbar" aria-label="Outils de dessin">
         <div id="palette" class="palette" aria-label="Couleurs"></div>
@@ -44,27 +45,59 @@
         <span class="hint-touch">Un doigt : dessiner · Deux doigts : déplacer et zoomer</span>
       </p>
     </main>
+
+    <section id="chat-view" hidden>
+      <div id="chat-join" class="chat-join">
+        <form id="chat-form" class="modal-card" autocomplete="off">
+          <h2 id="chat-title">Créer un salon</h2>
+          <p id="chat-text" class="modal-text">Choisis un nom et un code secrets. Partage-les à tes amis pour qu'ils rejoignent le salon.</p>
+          <div id="chat-tabs" class="tabs" role="tablist" aria-label="Salon">
+            <button type="button" class="tab is-active" data-chat-mode="create" role="tab" aria-selected="true">Créer un salon</button>
+            <button type="button" class="tab" data-chat-mode="join" role="tab" aria-selected="false">Rejoindre un salon</button>
+          </div>
+          <input id="chat-name" type="text" maxlength="24" required placeholder="Nom du salon" aria-label="Nom du salon" autocomplete="off">
+          <input id="chat-code" type="password" maxlength="32" required placeholder="Code du salon" aria-label="Code du salon" autocomplete="off">
+          <p id="chat-error" class="form-error" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button id="chat-submit" class="btn btn-primary" type="submit">Créer le salon</button>
+          </div>
+        </form>
+      </div>
+      <div id="chat-room" class="chat-room" hidden>
+        <div class="chat-head">
+          <div>
+            <h2 id="chat-room-name">Salon</h2>
+            <p id="chat-alias" class="modal-text"></p>
+          </div>
+          <button id="chat-leave" class="btn btn-ghost" type="button">Quitter le salon</button>
+        </div>
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite">
+          <p id="chat-empty" class="chat-empty">Aucun message pour l'instant. Écris le premier !</p>
+        </div>
+        <form id="chat-send-form" class="chat-send" autocomplete="off">
+          <input id="chat-input" type="text" maxlength="500" placeholder="Écris ton message…" aria-label="Message">
+          <button id="chat-send" class="btn btn-primary" type="submit">Envoyer</button>
+        </form>
+      </div>
+    </section>
   </div>
 
   <div id="platform-menu" class="platforms">
     <div class="platforms-card" role="dialog" aria-modal="true" aria-labelledby="platforms-title">
-      <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-name">Pixel libre</span>
-      </div>
-      <h1 id="platforms-title">Choisis une plateforme</h1>
-      <p class="modal-text">Clique sur Pixel pour dessiner sur la toile infinie.</p>
+      <h1 id="platforms-title">Platfull</h1>
+      <p class="platforms-slogan">Le réseau social créé par vous.</p>
+      <p class="modal-text">Choisis une plateforme pour commencer.</p>
       <div class="platforms-grid">
         <button id="platform-pixel" class="platform-card" type="button" data-platform="pixel">
           <span class="platform-icon" aria-hidden="true">▦</span>
           <span class="platform-name">Pixel</span>
           <span class="platform-desc">Toile infinie : dessine et signe tes pixels.</span>
         </button>
-        <div class="platform-card platform-card--soon" aria-hidden="true">
-          <span class="platform-icon">+</span>
-          <span class="platform-name">Bientôt</span>
-          <span class="platform-desc">D'autres plateformes arrivent.</span>
-        </div>
+        <button id="platform-chat" class="platform-card" type="button" data-platform="chat">
+          <span class="platform-icon" aria-hidden="true">💬</span>
+          <span class="platform-name">Discussion anonyme</span>
+          <span class="platform-desc">Crée un salon privé avec un nom et un code, puis discute.</span>
+        </button>
       </div>
       <button id="menu-account" class="pseudo-btn menu-account pseudo-btn--empty" type="button">Se connecter</button>
     </div>
@@ -105,7 +138,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6"></script>
-  <script src="script.js?v=6"></script>
+  <script src="config.js?v=7"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>
