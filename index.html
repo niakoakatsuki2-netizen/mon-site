@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 
@@ -23,6 +23,7 @@
           <input id="custom-color" type="color" value="#ef4444" aria-label="Couleur personnalisée">
           <span aria-hidden="true">+</span>
         </label>
+        <button id="select-tool" class="tool-btn" type="button" aria-pressed="false" title="Sélection : glisser pour entourer des pixels, puis les colorier ou les supprimer">Sélection</button>
         <button id="eraser" class="tool-btn" type="button" aria-pressed="false" title="Gomme : efface un pixel">Gomme</button>
       </div>
 
@@ -51,9 +52,16 @@
       <canvas id="canvas" aria-label="Canevas de pixels"></canvas>
       <div id="tip" class="tip" hidden></div>
       <div id="status" class="status status--local" role="status">Mode local</div>
+      <div id="selection-bar" class="selection-bar" hidden>
+        <span id="selection-swatch" class="selection-swatch" aria-hidden="true"></span>
+        <span id="selection-count" class="selection-count"></span>
+        <button id="selection-color" class="tool-btn" type="button" title="Colorier les pixels sélectionnés avec la couleur choisie">Colorier</button>
+        <button id="selection-delete" class="tool-btn" type="button" title="Supprimer les pixels sélectionnés">Supprimer</button>
+        <button id="selection-cancel" class="tool-btn" type="button" title="Annuler la sélection">Annuler</button>
+      </div>
       <p class="hint">
-        <span class="hint-mouse">Clic gauche : dessiner · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
-        <span class="hint-touch">Un doigt : dessiner · Deux doigts : déplacer et zoomer</span>
+        <span class="hint-mouse">Clic gauche : dessiner · Sélection : glisser pour entourer · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
+        <span class="hint-touch">Un doigt : dessiner · Outil Sélection : glisser pour entourer · Deux doigts : déplacer et zoomer</span>
       </p>
     </main>
 
@@ -354,7 +362,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=19"></script>
-  <script src="script.js?v=19"></script>
+  <script src="config.js?v=20"></script>
+  <script src="script.js?v=20"></script>
 </body>
 </html>

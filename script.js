@@ -72,6 +72,13 @@
   var paletteEl = $("#palette");
   var customColorEl = $("#custom-color");
   var eraserBtn = $("#eraser");
+  var selectBtn = $("#select-tool");
+  var selBar = $("#selection-bar");
+  var selSwatch = $("#selection-swatch");
+  var selCount = $("#selection-count");
+  var selColorBtn = $("#selection-color");
+  var selDeleteBtn = $("#selection-delete");
+  var selCancelBtn = $("#selection-cancel");
   var pseudoBtn = $("#pseudo-btn");
   var zoomLabel = $("#zoom-label");
   var zoomInBtn = $("#zoom-in");
@@ -216,6 +223,7 @@
     pixels: new Map(),
     cam: { x: 0, y: 0, scale: DEFAULT_SCALE },
     tool: "paint",
+    sel: null,
     color: COLORS[3],
     pseudo: storageGet(STORAGE_PSEUDO) || "",
     account: readStoredAccount(),
@@ -377,6 +385,19 @@
       ctx.fillStyle = p.color;
       ctx.fillRect(ox + p.x * s, oy + p.y * s, s, s);
     });
+
+    // Sélection en cours
+    if (state.sel) {
+      var sx = ox + state.sel.x0 * s;
+      var sy = oy + state.sel.y0 * s;
+      var sw = (state.sel.x1 - state.sel.x0 + 1) * s;
+      var sh = (state.sel.y1 - state.sel.y0 + 1) * s;
+      ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.lineWidth = Math.max(1, Math.min(2, s / 12));
+      ctx.strokeRect(sx + 0.5, sy + 0.5, Math.max(1, sw - 1), Math.max(1, sh - 1));
+    }
 
     // Aperçu de la case sous le curseur
     if (state.pointerInside && !state.gesture && s >= 3) {
@@ -3796,7 +3817,8 @@
 
     if (e.pointerType === "touch") {
       if (active.size === 1) {
-        startDraw(pt.x, pt.y);
+        if (state.tool === "select") startSelect(pt.x, pt.y);
+        else startDraw(pt.x, pt.y);
       } else if (active.size === 2) {
         state.gesture = null;
         startPinch();
@@ -3807,7 +3829,8 @@
     if (e.button === 2 || e.button === 1 || state.spaceDown) {
       startPan(pt.x, pt.y);
     } else if (e.button === 0) {
-      startDraw(pt.x, pt.y);
+      if (state.tool === "select") startSelect(pt.x, pt.y);
+      else startDraw(pt.x, pt.y);
     }
   });
 
@@ -3824,6 +3847,8 @@
     if (state.gesture) {
       if (state.gesture.type === "draw") {
         continueDraw(pt.x, pt.y);
+      } else if (state.gesture.type === "select") {
+        continueSelect(pt.x, pt.y);
       } else if (state.gesture.type === "pan") {
         continuePan(pt.x, pt.y);
       } else if (state.gesture.type === "pinch") {
@@ -3842,6 +3867,11 @@
     active.delete(e.pointerId);
     if (state.gesture && state.gesture.type === "pinch") {
       if (active.size === 0) endGesture();
+      return;
+    }
+    if (state.gesture && state.gesture.type === "select") {
+      endGesture();
+      updateSelectionBar();
       return;
     }
     if (state.gesture && state.gesture.type !== "pinch") endGesture();
@@ -3950,9 +3980,10 @@
       btn.setAttribute("aria-pressed", "false");
       btn.addEventListener("click", function () {
         state.color = color;
-        state.tool = "paint";
+        if (state.tool !== "select") state.tool = "paint";
         customColorEl.value = color;
         refreshToolButtons();
+        updateSelectionBar();
       });
       paletteEl.appendChild(btn);
     });
@@ -3965,7 +3996,133 @@
       btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
     });
     eraserBtn.setAttribute("aria-pressed", state.tool === "erase" ? "true" : "false");
+    selectBtn.setAttribute("aria-pressed", state.tool === "select" ? "true" : "false");
+    canvas.classList.toggle("is-selecting", state.tool === "select");
     requestDraw();
+  }
+
+  /* ---------- Sélection de pixels ---------- */
+
+  function countSelected() {
+    var r = state.sel;
+    if (!r) return 0;
+    var n = 0;
+    state.pixels.forEach(function (p) {
+      if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) n++;
+    });
+    return n;
+  }
+
+  function updateSelectionBar() {
+    if (!selBar) return;
+    if (!state.sel) {
+      selBar.hidden = true;
+      return;
+    }
+    var n = countSelected();
+    selBar.hidden = false;
+    selSwatch.style.background = state.color;
+    selCount.textContent = n + (n > 1 ? " pixels sélectionnés" : " pixel sélectionné");
+  }
+
+  function clearSelection() {
+    if (!state.sel) return;
+    state.sel = null;
+    updateSelectionBar();
+    requestDraw();
+  }
+
+  function setPixelTool(tool) {
+    if (tool !== "select") clearSelection();
+    state.tool = tool;
+    refreshToolButtons();
+  }
+
+  function toggleSelectTool() {
+    setPixelTool(state.tool === "select" ? "paint" : "select");
+  }
+
+  function startSelect(x, y) {
+    var c = cellAt(x, y);
+    if (!c) return;
+    state.gesture = { type: "select", sx: c.x, sy: c.y };
+    state.sel = { x0: c.x, y0: c.y, x1: c.x, y1: c.y };
+    updateSelectionBar();
+    requestDraw();
+  }
+
+  function continueSelect(x, y) {
+    var g = state.gesture;
+    if (!g || g.type !== "select") return;
+    var c = cellAt(x, y);
+    if (!c) return;
+    state.sel = {
+      x0: Math.min(g.sx, c.x),
+      y0: Math.min(g.sy, c.y),
+      x1: Math.max(g.sx, c.x),
+      y1: Math.max(g.sy, c.y)
+    };
+  }
+
+  function applySelection(action) {
+    var r = state.sel;
+    if (!r) return;
+    if (!ensureCanDraw()) return;
+    var color = state.color;
+    var name = myName();
+    var keys = [];
+    state.pixels.forEach(function (p, key) {
+      if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) keys.push(key);
+    });
+    if (!keys.length) {
+      toast("Aucun pixel dans la sélection.");
+      return;
+    }
+    var done = 0;
+    var refused = 0;
+    keys.forEach(function (key) {
+      var p = state.pixels.get(key);
+      if (!p) return;
+      if (!canModify(p)) {
+        refused++;
+        return;
+      }
+      if (action === "color") {
+        if (p.color === color && p.author === name) return;
+        var row = {
+          x: p.x,
+          y: p.y,
+          color: color,
+          author: name,
+          account_id: REMOTE && state.account ? state.account.account_id : null,
+          updated_at: new Date().toISOString()
+        };
+        state.pixels.set(key, row);
+        state.pendingDeletes.delete(key);
+        state.pending.set(key, row);
+      } else {
+        state.pixels.delete(key);
+        if (!state.pending.delete(key)) state.pendingDeletes.add(key);
+      }
+      done++;
+    });
+    if (done > 0) {
+      if (!REMOTE) {
+        scheduleLocalSave();
+      } else {
+        scheduleFlush();
+      }
+      requestDraw();
+      clearSelection();
+    }
+    var other = refused ? " " + refused + (refused > 1 ? " autres appartiennent" : " autre appartient") + " à quelqu'un d'autre." : "";
+    if (done > 0) {
+      toast(done + (done > 1 ? " pixels " : " pixel ") + (action === "color" ? "coloriés." : "supprimés.") + other);
+    } else if (refused > 0) {
+      toast(refused > 1 ? "Ces pixels appartiennent à quelqu'un d'autre." : "Ce pixel appartient à quelqu'un d'autre.");
+    } else {
+      toast("Ces pixels ont déjà cette couleur.");
+    }
   }
 
   function bindUI() {
@@ -3975,14 +4132,23 @@
 
     customColorEl.addEventListener("input", function () {
       state.color = customColorEl.value;
-      state.tool = "paint";
+      if (state.tool !== "select") state.tool = "paint";
       refreshToolButtons();
+      updateSelectionBar();
     });
 
     eraserBtn.addEventListener("click", function () {
-      state.tool = state.tool === "erase" ? "paint" : "erase";
-      refreshToolButtons();
+      setPixelTool(state.tool === "erase" ? "paint" : "erase");
     });
+
+    selectBtn.addEventListener("click", toggleSelectTool);
+    selColorBtn.addEventListener("click", function () {
+      applySelection("color");
+    });
+    selDeleteBtn.addEventListener("click", function () {
+      applySelection("delete");
+    });
+    selCancelBtn.addEventListener("click", clearSelection);
 
     zoomInBtn.addEventListener("click", function () {
       if (currentView() === "board") bZoomCenter(1.25);
@@ -4183,6 +4349,7 @@
         }
         if (!modal.hidden) closeAccountModal();
         if (!profileModal.hidden) profileModal.hidden = true;
+        clearSelection();
         return;
       }
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
@@ -4214,8 +4381,9 @@
       } else if (view === "board" && (e.key === "m" || e.key === "M")) {
         setBoardTool("move");
       } else if (view === "pixel" && (e.key === "e" || e.key === "E")) {
-        state.tool = state.tool === "erase" ? "paint" : "erase";
-        refreshToolButtons();
+        setPixelTool(state.tool === "erase" ? "paint" : "erase");
+      } else if (view === "pixel" && (e.key === "s" || e.key === "S")) {
+        toggleSelectTool();
       }
     });
 
