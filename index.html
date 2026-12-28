@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
-  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 
@@ -162,15 +162,11 @@
       <span class="glow glow--3"></span>
     </div>
     <div class="platforms-card" role="dialog" aria-modal="true" aria-labelledby="platforms-title">
+      <div class="dash-col dash-left">
       <p class="platforms-kicker">Platfull</p>
       <h1 id="platforms-title">Le réseau social<br>créé par vous.</h1>
       <p class="platforms-sub">Choisis une plateforme pour commencer.</p>
-      <form id="home-search-form" class="home-search" autocomplete="off">
-        <input id="home-search-input" type="text" maxlength="60" placeholder="Rechercher une expérience…" aria-label="Rechercher une expérience">
-        <button id="home-search-btn" class="btn btn-primary" type="submit">Rechercher</button>
-      </form>
-      <div id="home-search-results" class="home-search-results" hidden></div>
-      <div class="platforms-grid">
+        <div class="platforms-grid">
         <button id="platform-pixel" class="platform-card" type="button" data-platform="pixel">
           <span class="platform-icon" aria-hidden="true">▦</span>
           <span class="platform-name">Pixel</span>
@@ -187,6 +183,16 @@
           <span class="platform-desc">Un tableau infini : photos, post-its, lettres privées, sons et dessins au crayon lumineux.</span>
         </button>
       </div>
+      <button id="menu-account" class="pseudo-btn menu-account pseudo-btn--empty" type="button">Se connecter</button>
+      </div>
+      <div class="dash-col dash-center">
+      <form id="home-search-form" class="home-search" autocomplete="off">
+        <input id="home-search-input" type="text" maxlength="60" placeholder="Rechercher une expérience…" aria-label="Rechercher une expérience">
+        <button id="home-search-btn" class="btn btn-primary" type="submit">Rechercher</button>
+      </form>
+      <div id="home-search-results" class="home-search-results" hidden></div>
+      </div>
+      <div class="dash-col dash-right">
       <button id="open-creativity" class="creativity-cta" type="button">
         <span class="creativity-cta-icon" aria-hidden="true">✦</span>
         <span class="creativity-cta-text">
@@ -209,7 +215,7 @@
           <div id="friend-friends" class="friend-group" hidden></div>
         </div>
       </div>
-      <button id="menu-account" class="pseudo-btn menu-account pseudo-btn--empty" type="button">Se connecter</button>
+      </div>
     </div>
   </div>
 
@@ -362,7 +368,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=22"></script>
-  <script src="script.js?v=22"></script>
+  <script src="config.js?v=23"></script>
+  <script src="script.js?v=23"></script>
 </body>
 </html>

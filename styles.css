@@ -2149,3 +2149,161 @@ body::before {
 [hidden] {
   display: none !important;
 }
+
+/* --- Accueil en tableau de bord : 3 colonnes (gauche / centre / droite) --- */
+
+.platforms {
+  align-items: stretch;
+  justify-content: center;
+  padding: clamp(1rem, 2.2vh, 1.8rem) clamp(1rem, 2.5vw, 2.4rem);
+  overflow: hidden;
+}
+
+.platforms-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.45fr) minmax(0, 0.9fr);
+  align-items: stretch;
+  align-content: stretch;
+  gap: clamp(1rem, 2vw, 2rem);
+  width: min(104rem, 100%);
+  height: 100%;
+  max-height: none;
+  margin: 0;
+}
+
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  min-height: 0;
+  padding-right: 0.15rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Colonne de gauche : titre, plateformes, compte */
+
+.dash-left h1 {
+  font-size: clamp(1.6rem, 2.6vw, 2.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.dash-left .platforms-sub {
+  font-size: 0.9rem;
+}
+
+.dash-left .platforms-grid {
+  grid-template-columns: 1fr;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+}
+
+.dash-left .platform-card {
+  gap: 0.45rem;
+  padding: 0.85rem 0.95rem;
+}
+
+.dash-left .platform-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 1rem;
+}
+
+.dash-left .platform-desc {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.dash-left .menu-account {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+/* Colonne du centre : recherche et expériences */
+
+.dash-center {
+  gap: 0.8rem;
+}
+
+.dash-center .home-search {
+  max-width: none;
+  margin-top: 0;
+}
+
+.dash-center .home-search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: none;
+  overflow-y: auto;
+}
+
+.dash-center .home-exp-grid {
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+/* Colonne de droite : panneau de créativité et amis */
+
+.dash-right {
+  gap: 0.8rem;
+}
+
+.dash-right .creativity-cta {
+  flex: none;
+  margin-top: 0;
+  padding: 0.85rem 1rem;
+}
+
+.dash-right .creativity-cta-icon {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+
+.dash-right .menu-friends {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .platforms {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .platforms-card {
+    display: flex;
+    flex-direction: column;
+    width: min(54rem, 100%);
+    height: auto;
+    margin: auto;
+    gap: 0.85rem;
+  }
+
+  .dash-col {
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .dash-left h1 {
+    font-size: clamp(2rem, 6.2vw, 3.2rem);
+  }
+
+  .dash-left .platforms-grid {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  .dash-center .home-search-results {
+    flex: none;
+    max-height: 17rem;
+  }
+
+  .dash-right .menu-friends {
+    overflow: visible;
+  }
+}

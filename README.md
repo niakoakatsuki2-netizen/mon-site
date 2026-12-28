@@ -29,7 +29,12 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 ## Comment ça marche
 
 - **Menu des plateformes** : à l'arrivée, le site (Platfull, « Le réseau social
-  créé par vous. ») affiche un menu avec les plateformes disponibles :
+  créé par vous. ») affiche un tableau de bord fixe sur toute la fenêtre, en
+  trois colonnes : à gauche le titre et les plateformes (Pixel, Discussion
+  anonyme, Le tableau des souvenirs) avec le compte ; au centre la recherche
+  et la liste des expériences ; à droite le panneau de créativité et les amis.
+  Chaque colonne défile seule si son contenu dépasse, la page ne bouge pas
+  (sur téléphone, les colonnes se placent l'une sous l'autre). On y trouve les plateformes disponibles :
   « Pixel » (la toile), « Discussion anonyme », « Le tableau des souvenirs »,
   une barre de recherche des expériences publiées, puis un bouton
   « Panneau de créativité ».
