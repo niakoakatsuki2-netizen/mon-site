@@ -37,12 +37,14 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
   les plateformes. Un bouton de compte est aussi dans le menu.
   Le bouton « Plateformes » en haut à gauche ramène au menu.
-- **Expériences sur la page d'accueil** : la page de bienvenue affiche une
-  liste de toutes les expériences publiées (les plus récentes en premier), dans
-  une zone à hauteur fixe avec sa propre barre de défilement : la page
-  d'accueil ne s'allonge pas. Un clic sur une expérience l'ouvre. La barre de
-  recherche filtre cette liste par nom ou par pseudo de l'auteur (sans tenir
-  compte des accents) ; quand elle est vide, toute la liste est affichée.
+- **Expériences sur la page d'accueil** : la page de bienvenue affiche toutes
+  les expériences publiées (les plus récentes en premier) en blocs, dans le
+  même style que les cartes des plateformes, dans une zone à hauteur fixe avec
+  sa propre barre de défilement : la page d'accueil ne s'allonge pas. Chaque
+  bloc montre le logo, le nom, l'auteur, la date et « Ouvrir → ». Un clic
+  ouvre l'expérience. La barre de recherche filtre ces blocs par nom ou par
+  pseudo de l'auteur (sans tenir compte des accents) ; quand elle est vide,
+  tous les blocs sont affichés.
 - **Menu latéral** : le bouton « Menu » en haut à droite ouvre un panneau qui
   glisse depuis le côté droit. Il contient « Panneau de créativité », les
   plateformes, le compte et « Amis » (qui ramène au menu, sur la recherche

@@ -3258,26 +3258,32 @@
         : "Aucune expérience publiée pour l'instant";
     }
     homeSearchResults.appendChild(title);
+    if (!hits.length) return;
+    var grid = document.createElement("div");
+    grid.className = "home-exp-grid";
+    homeSearchResults.appendChild(grid);
     hits.forEach(function (p) {
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "exp-result";
+      btn.className = "exp-block";
       appendExpLogo(btn, p, "exp-logo--sm");
-      var info = document.createElement("span");
-      info.className = "exp-result-info";
       var nm = document.createElement("span");
-      nm.className = "exp-result-name";
+      nm.className = "exp-block-name";
       nm.textContent = p.title || "Sans titre";
       var mt = document.createElement("span");
-      mt.className = "exp-result-meta";
-      mt.textContent = "par " + (p.owner_name || "?") + " · Ouvrir";
-      info.appendChild(nm);
-      info.appendChild(mt);
-      btn.appendChild(info);
+      mt.className = "exp-block-meta";
+      mt.textContent = "par " + (p.owner_name || "?") + " · " + longDate(p.created_at);
+      var go = document.createElement("span");
+      go.className = "exp-block-go";
+      go.setAttribute("aria-hidden", "true");
+      go.textContent = "Ouvrir →";
+      btn.appendChild(nm);
+      btn.appendChild(mt);
+      btn.appendChild(go);
       btn.addEventListener("click", function () {
         openHtmlPage(p, "menu");
       });
-      homeSearchResults.appendChild(btn);
+      grid.appendChild(btn);
     });
   }
 
