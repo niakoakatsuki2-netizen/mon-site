@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Pixel libre — toile infinie</title>
   <meta name="description" content="Toile de pixels infinie : dessine et signe tes pixels avec ton pseudo.">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -46,6 +46,29 @@
     </main>
   </div>
 
+  <div id="platform-menu" class="platforms">
+    <div class="platforms-card" role="dialog" aria-modal="true" aria-labelledby="platforms-title">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">Pixel libre</span>
+      </div>
+      <h1 id="platforms-title">Choisis une plateforme</h1>
+      <p class="modal-text">Clique sur Pixel pour dessiner sur la toile infinie.</p>
+      <div class="platforms-grid">
+        <button id="platform-pixel" class="platform-card" type="button" data-platform="pixel">
+          <span class="platform-icon" aria-hidden="true">▦</span>
+          <span class="platform-name">Pixel</span>
+          <span class="platform-desc">Toile infinie : dessine et signe tes pixels.</span>
+        </button>
+        <div class="platform-card platform-card--soon" aria-hidden="true">
+          <span class="platform-icon">+</span>
+          <span class="platform-name">Bientôt</span>
+          <span class="platform-desc">D'autres plateformes arrivent.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="account-modal" class="modal" hidden>
     <form id="account-form" class="modal-card" autocomplete="off">
       <h2 id="account-title">Crée ton compte</h2>
@@ -81,7 +104,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=4"></script>
-  <script src="script.js?v=4"></script>
+  <script src="config.js?v=5"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>

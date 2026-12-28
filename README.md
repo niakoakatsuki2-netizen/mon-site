@@ -10,7 +10,7 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 
 ## Structure
 
-- `index.html` : page du canevas
+- `index.html` : page d'accueil (menu des plateformes) et canevas
 - `styles.css` : styles de l'interface
 - `script.js` : dessin, zoom, déplacement, comptes, enregistrement
 - `config.js` : adresse et clé publique du stockage en ligne (Supabase)
@@ -21,6 +21,12 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 
 ## Comment ça marche
 
+- **Menu des plateformes** : à l'arrivée, le site affiche un menu avec les
+  plateformes disponibles. Pour l'instant il y a seulement « Pixel ».
+  Cliquer sur Pixel ouvre la toile (et la fenêtre de compte si besoin).
+  Pour ajouter une plateforme plus tard : ajouter une carte avec
+  `data-platform="nom"` dans `#platform-menu` (index.html) et traiter ce nom
+  dans `enterPlatform` (script.js).
 - **Stockage partagé (Supabase, offre gratuite)** : les pixels, les comptes et
   les sessions sont enregistrés dans le projet Supabase `mon-site` et diffusés
   en direct aux autres visiteurs.
@@ -64,5 +70,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=4`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=5`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

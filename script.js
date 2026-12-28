@@ -97,6 +97,7 @@
   var profileLogout = $("#profile-logout");
   var profileClose = $("#profile-close");
   var toastEl = $("#toast");
+  var platformMenu = $("#platform-menu");
 
   var state = {
     pixels: new Map(),
@@ -118,6 +119,8 @@
     flushRetry: null,
     saveTimer: null,
     client: null,
+    entered: false,
+    pendingAccountMsg: "",
     status: REMOTE ? "connecting" : "local"
   };
 
@@ -578,7 +581,11 @@
         .then(function (res) {
           if (res.error || !res.data || res.data.error) {
             clearAccount(false);
-            openAccountModal("login", "Session expirée. Reconnecte-toi.");
+            if (state.entered) {
+              openAccountModal("login", "Session expirée. Reconnecte-toi.");
+            } else {
+              state.pendingAccountMsg = "Session expirée. Reconnecte-toi.";
+            }
             return;
           }
           state.account.username = res.data.username;
@@ -1133,6 +1140,12 @@
       accountError.textContent = "";
     });
 
+    platformMenu.addEventListener("click", function (e) {
+      var card = e.target && e.target.closest ? e.target.closest("[data-platform]") : null;
+      if (!card) return;
+      enterPlatform(card.getAttribute("data-platform"));
+    });
+
     profileClose.addEventListener("click", function () {
       profileModal.hidden = true;
     });
@@ -1212,6 +1225,21 @@
 
   /* ---------- Démarrage ---------- */
 
+  function enterPlatform(name) {
+    if (name !== "pixel") return;
+    state.entered = true;
+    platformMenu.hidden = true;
+    var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
+    if (!hasAccount) {
+      var msg = state.pendingAccountMsg || "";
+      openAccountModal(msg ? "login" : "signup", msg);
+    } else if (state.pendingAccountMsg) {
+      toast(state.pendingAccountMsg);
+    }
+    state.pendingAccountMsg = "";
+    requestDraw();
+  }
+
   function init() {
     bindUI();
     refreshAccountButton();
@@ -1234,10 +1262,7 @@
     }
     if (flash) toast(flash);
 
-    var hasAccount = REMOTE ? Boolean(state.account) : Boolean(state.pseudo);
-    if (!hasAccount) {
-      openAccountModal("signup");
-    }
+    platformMenu.hidden = false;
   }
 
   if (document.readyState === "loading") {
