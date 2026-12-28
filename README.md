@@ -57,12 +57,14 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
     d'une lettre). Une fenêtre s'ouvre avec le bouton « Supprimer » si le
     souvenir ou le trait est à toi (le trait s'illumine quand on le survole).
   - « Crayon » : dessiner à main levée avec un trait blanc lumineux.
-  - « Photo » : envoyer une photo (JPG, PNG, WEBP ou GIF, 8 Mo max). Elle est
+  - « Photo » : envoyer une photo (JPG, PNG, WEBP ou GIF, sans limite de taille
+    dans le site ; seule la limite du serveur Supabase s'applique). Elle est
     affichée comme un polaroïd.
   - « Post-it » : écrire un texte (300 caractères max) sur un post-it coloré.
   - « Lettre » : écrire une lettre à un ami. Seul cet ami peut l'ouvrir ; les
     autres voient une enveloppe scellée.
-  - « Son » : envoyer un fichier son (MP3, WAV, OGG, M4A, WEBM ou AAC, 10 Mo max).
+  - « Son » : envoyer un fichier son (MP3, WAV, OGG, M4A, WEBM ou AAC, sans
+    limite de taille dans le site).
   - « Micro » : enregistrer un vocal (20 s max) avec le micro du navigateur.
   Chaque souvenir a une inclinaison (« Inclinaison » de -30° à +30°, ou
   « Au hasard ») pour un rendu plus humain. Clic droit ou Espace + glisser :
@@ -91,8 +93,8 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   date, avec les boutons « Ouvrir » et « Supprimer » (seul l'auteur ou un
   administrateur peut supprimer). Le bouton « + Poster une nouvelle
   expérience » ouvre une fenêtre : un nom (60 caractères max), un logo
-  facultatif (PNG, JPG, WEBP ou GIF, 200 Ko max, gardé avec l'expérience) et
-  un fichier `.html` ou `.htm` (300 Ko max). Un compte est obligatoire pour
+  facultatif (PNG, JPG, WEBP ou GIF, gardé avec l'expérience) et un fichier
+  `.html` ou `.htm`, sans limite de taille dans le site. Un compte est obligatoire pour
   poster. L'expérience s'affiche dans un grand cadre isolé (`iframe` avec
   `sandbox`), sous la barre du site : « Plateformes » et « Quitter
   l'expérience » permettent de sortir quand on veut (on revient alors au
@@ -104,7 +106,8 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   les sessions, les salons, les amis et les souvenirs (textes et dessins) sont
   enregistrés dans le projet Supabase `mon-site` et diffusés aux autres
   visiteurs. Les photos et les sons sont dans le dossier de stockage
-  `souvenirs` (public, 10 Mo max par fichier).
+  `souvenirs` (public, sans limite de taille dans le site ; la limite du
+  tableau de bord Supabase s'applique encore).
   - Tableau de bord : https://supabase.com/dashboard/project/ylpljjcjhpjwcmbsihnl
   - Les mots de passe de la base et du compte admin sont dans les fichiers
     `.supabase-db-password` et `.admin-password` (ne pas les partager ni les
@@ -145,5 +148,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=18`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=19`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

@@ -658,12 +658,12 @@ grant execute on function public.board_delete_item(text, uuid) to anon, authenti
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
-  'souvenirs', 'souvenirs', true, 10485760,
+  'souvenirs', 'souvenirs', true, null,
   array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/aac']
 )
 on conflict (id) do update
 set public = true,
-    file_size_limit = 10485760,
+    file_size_limit = null,
     allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/aac'];
 
 drop policy if exists "souvenirs_public_read" on storage.objects;

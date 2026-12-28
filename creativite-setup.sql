@@ -36,13 +36,12 @@ begin
   if translate(v_title, E'\t', ' ') ~ '[[:cntrl:]]' then
     return jsonb_build_object('error', 'Le nom de l''expérience est invalide.');
   end if;
-  if v_code = '' or char_length(v_code) > 300000 then
-    return jsonb_build_object('error', 'L''expérience doit faire 1 à 300 000 caractères (300 Ko max).');
+  if v_code = '' then
+    return jsonb_build_object('error', 'L''expérience est vide.');
   end if;
   if v_logo is not null then
-    if v_logo !~ '^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$'
-      or char_length(v_logo) > 300000 then
-      return jsonb_build_object('error', 'Le logo doit être une image PNG, JPG, WEBP ou GIF de 200 Ko max.');
+    if v_logo !~ '^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$' then
+      return jsonb_build_object('error', 'Le logo doit être une image PNG, JPG, WEBP ou GIF.');
     end if;
   end if;
 

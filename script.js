@@ -2439,11 +2439,6 @@
       boardPhotoFile.value = "";
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      showBoardError("La photo doit faire 8 Mo au plus.");
-      boardPhotoFile.value = "";
-      return;
-    }
     if (c.photoUrl) URL.revokeObjectURL(c.photoUrl);
     c.file = file;
     c.photoUrl = URL.createObjectURL(file);
@@ -2460,11 +2455,6 @@
     boardErrorReset();
     if (!/^audio\/(mpeg|mp3|wav|x-wav|ogg|webm|mp4|m4a|x-m4a|aac)/i.test(file.type || "")) {
       showBoardError("Formats acceptés : MP3, WAV, OGG, M4A, WEBM ou AAC.");
-      boardAudioFile.value = "";
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      showBoardError("Le son doit faire 10 Mo au plus.");
       boardAudioFile.value = "";
       return;
     }
@@ -2613,7 +2603,7 @@
     var msg = "Envoi impossible. Vérifie ta connexion et réessaie.";
     var text = String((err && err.message) || "");
     if (err && (String(err.statusCode) === "413" || /exceeded|too large|maximum/i.test(text))) {
-      msg = "Fichier trop lourd (10 Mo max).";
+      msg = "Le serveur a refusé ce fichier (trop lourd).";
     } else if (/mime|not supported/i.test(text)) {
       msg = "Ce format de fichier n'est pas accepté.";
     }
@@ -3010,11 +3000,6 @@
       expLogoFile.value = "";
       return;
     }
-    if (file.size > 200 * 1024) {
-      showExpError("Le logo doit faire 200 Ko au plus.");
-      expLogoFile.value = "";
-      return;
-    }
     var reader = new FileReader();
     reader.onload = function () {
       var data = String(reader.result || "");
@@ -3043,12 +3028,6 @@
     var name = String(file.name || "");
     if (!/\.html?$/i.test(name) && file.type !== "text/html") {
       showExpError("Choisis un fichier .html ou .htm.");
-      expHtmlFile.value = "";
-      expHtmlLabel.textContent = "Choisir un fichier .html";
-      return;
-    }
-    if (file.size > 300 * 1024) {
-      showExpError("Le fichier doit faire 300 Ko au plus.");
       expHtmlFile.value = "";
       expHtmlLabel.textContent = "Choisir un fichier .html";
       return;
@@ -3095,11 +3074,6 @@
       if (!code.trim()) {
         expSubmit.disabled = false;
         showExpError("Ce fichier est vide.");
-        return;
-      }
-      if (code.length > 300000) {
-        expSubmit.disabled = false;
-        showExpError("Le fichier doit faire 300 Ko au plus.");
         return;
       }
       state.client
