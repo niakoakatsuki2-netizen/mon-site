@@ -19,17 +19,43 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   (déjà exécuté)
 - `chat-setup.sql` : script SQL des salons et des messages de la discussion
   anonyme (déjà exécuté)
+- `souvenirs-setup.sql` : script SQL des amis, du tableau des souvenirs et du
+  stockage des photos et des sons (déjà exécuté)
 - `README.md` : ce fichier
 
 ## Comment ça marche
 
 - **Menu des plateformes** : à l'arrivée, le site (Platfull, « Le réseau social
   créé par vous. ») affiche un menu avec les plateformes disponibles :
-  « Pixel » (la toile) et « Discussion anonyme ».
+  « Pixel » (la toile), « Discussion anonyme » et « Le tableau des souvenirs ».
   Le compte est pour tout le site : la fenêtre de compte s'ouvre dès
   l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
   les plateformes. Un bouton de compte est aussi dans le menu.
   Le bouton « Plateformes » en haut à gauche ramène au menu.
+- **Amis (dans le menu d'accueil)** : avec un compte, on peut chercher
+  d'autres comptes par leur pseudo, leur envoyer une demande d'ami (une seule
+  demande toutes les 5 secondes), accepter ou refuser les demandes reçues, et
+  retirer un ami. Les amis servent à écrire des lettres secrètes sur le
+  tableau des souvenirs.
+- **Le tableau des souvenirs** : un tableau infini (comme Pixel) pour
+  accrocher des souvenirs. Il faut un compte pour ajouter un souvenir.
+  Les outils du haut :
+  - « Curseur » : cliquer sur un souvenir pour l'ouvrir (photo en grand,
+    texte du post-it, lecture du son, ouverture d'une lettre).
+  - « Crayon » : dessiner à main levée avec un trait blanc lumineux.
+  - « Photo » : envoyer une photo (JPG, PNG, WEBP ou GIF, 8 Mo max). Elle est
+    affichée comme un polaroïd.
+  - « Post-it » : écrire un texte (300 caractères max) sur un post-it coloré.
+  - « Lettre » : écrire une lettre à un ami. Seul cet ami peut l'ouvrir ; les
+    autres voient une enveloppe scellée.
+  - « Son » : envoyer un fichier son (MP3, WAV, OGG, M4A, WEBM ou AAC, 10 Mo max).
+  - « Micro » : enregistrer un vocal (20 s max) avec le micro du navigateur.
+  Chaque souvenir a une inclinaison (« Inclinaison » de -30° à +30°, ou
+  « Au hasard ») pour un rendu plus humain. Clic droit ou Espace + glisser :
+  déplacer le tableau ; molette, boutons + / − ou touches + / − : zoomer ;
+  « Recentrer » : revenir au départ. Le tableau se met à jour toutes les
+  3 secondes environ. Chaque personne peut supprimer ses propres souvenirs
+  (un administrateur peut tous les supprimer).
 - **Discussion anonyme** : il faut un compte pour y aller (sans compte, la
   fenêtre de compte s'ouvre, puis on entre après s'être connecté).
   On crée un salon avec un nom (3 à 24 caractères)
@@ -45,9 +71,11 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   Pour ajouter une plateforme plus tard : ajouter une carte avec
   `data-platform="nom"` dans `#platform-menu` (index.html) et traiter ce nom
   dans `enterPlatform` (script.js).
-- **Stockage partagé (Supabase, offre gratuite)** : les pixels, les comptes et
-  les sessions sont enregistrés dans le projet Supabase `mon-site` et diffusés
-  en direct aux autres visiteurs.
+- **Stockage partagé (Supabase, offre gratuite)** : les pixels, les comptes,
+  les sessions, les salons, les amis et les souvenirs (textes et dessins) sont
+  enregistrés dans le projet Supabase `mon-site` et diffusés aux autres
+  visiteurs. Les photos et les sons sont dans le dossier de stockage
+  `souvenirs` (public, 10 Mo max par fichier).
   - Tableau de bord : https://supabase.com/dashboard/project/ylpljjcjhpjwcmbsihnl
   - Les mots de passe de la base et du compte admin sont dans les fichiers
     `.supabase-db-password` et `.admin-password` (ne pas les partager ni les
@@ -88,5 +116,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=13`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=14`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

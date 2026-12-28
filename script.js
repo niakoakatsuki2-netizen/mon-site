@@ -122,6 +122,60 @@
   var chatSend = $("#chat-send");
   var chatRecent = $("#chat-recent");
   var chatRecentList = $("#chat-recent-list");
+  var boardView = $("#board-view");
+  var boardWrap = $("#board-wrap");
+  var boardCanvas = $("#board-canvas");
+  var bctx = boardCanvas.getContext("2d");
+  var boardStatus = $("#board-status");
+  var boardTools = $("#board-tools");
+  var boardModal = $("#board-modal");
+  var boardForm = $("#board-form");
+  var boardModalTitle = $("#board-modal-title");
+  var boardModalText = $("#board-modal-text");
+  var boardPhotoFields = $("#board-photo-fields");
+  var boardPhotoFile = $("#board-photo-file");
+  var boardPhotoLabel = $("#board-photo-label");
+  var boardPhotoPreview = $("#board-photo-preview");
+  var boardPostitFields = $("#board-postit-fields");
+  var boardPostitText = $("#board-postit-text");
+  var boardPostitColors = $("#board-postit-colors");
+  var boardLetterFields = $("#board-letter-fields");
+  var boardLetterTo = $("#board-letter-to");
+  var boardLetterNoFriends = $("#board-letter-nofriends");
+  var boardLetterText = $("#board-letter-text");
+  var boardAudioFields = $("#board-audio-fields");
+  var boardAudioFileFields = $("#board-audio-file-fields");
+  var boardAudioFile = $("#board-audio-file");
+  var boardAudioLabel = $("#board-audio-label");
+  var boardMicFields = $("#board-mic-fields");
+  var boardMicBtn = $("#board-mic-btn");
+  var boardMicState = $("#board-mic-state");
+  var boardAudioPreview = $("#board-audio-preview");
+  var boardRotationField = $("#board-rotation-field");
+  var boardRotation = $("#board-rotation");
+  var boardRotationLabel = $("#board-rotation-label");
+  var boardRotationRandom = $("#board-rotation-random");
+  var boardModalError = $("#board-modal-error");
+  var boardCancel = $("#board-cancel");
+  var boardSubmit = $("#board-submit");
+  var boardViewModal = $("#board-view-modal");
+  var boardViewTitle = $("#board-view-title");
+  var boardViewMeta = $("#board-view-meta");
+  var boardViewImage = $("#board-view-image");
+  var boardViewText = $("#board-view-text");
+  var boardViewSoundLabel = $("#board-view-sound-label");
+  var boardViewAudio = $("#board-view-audio");
+  var boardViewDelete = $("#board-view-delete");
+  var boardViewClose = $("#board-view-close");
+  var menuFriends = $("#menu-friends");
+  var friendAuth = $("#friend-auth");
+  var friendSearchForm = $("#friend-search-form");
+  var friendSearchInput = $("#friend-search-input");
+  var friendSearchResults = $("#friend-search-results");
+  var friendLists = $("#friend-lists");
+  var friendIncoming = $("#friend-incoming");
+  var friendOutgoing = $("#friend-outgoing");
+  var friendFriends = $("#friend-friends");
 
   var state = {
     pixels: new Map(),
@@ -152,6 +206,27 @@
       pollBusy: false,
       pollTimer: null,
       sending: false
+    },
+    board: {
+      items: new Map(),
+      order: [],
+      images: {},
+      cam: { x: 0, y: 0, scale: 1 },
+      viewW: 0,
+      viewH: 0,
+      viewInit: false,
+      tool: "move",
+      pointerInside: false,
+      hoverHit: false,
+      gesture: null,
+      draft: null,
+      spaceDown: false,
+      pollTimer: null,
+      pollBusy: false,
+      compose: null,
+      viewItem: null,
+      playingId: null,
+      status: REMOTE ? "connecting" : "local"
     },
     status: REMOTE ? "connecting" : "local"
   };
@@ -761,6 +836,7 @@
     closeAccountModal();
     profileModal.hidden = true;
     refreshAccountButton();
+    loadFriendsPanel();
     toast("Bienvenue " + state.account.username + " !");
     requestDraw();
     if (next) enterPlatform(next);
@@ -775,6 +851,7 @@
     state.account = null;
     storageRemove(STORAGE_SESSION);
     refreshAccountButton();
+    loadFriendsPanel();
     requestDraw();
   }
 
@@ -1223,6 +1300,1867 @@
       });
   }
 
+  /* ---------- Le tableau des souvenirs ---------- */
+
+  var BOARD_DIMS = {
+    postit: { w: 190, h: 190 },
+    photo: { w: 210, h: 252 },
+    letter: { w: 190, h: 130 },
+    audio: { w: 250, h: 86 }
+  };
+  var POSTIT_COLORS = ["#f7e27a", "#f9b8c8", "#b8e0c2", "#bcd8f7", "#d9c2f0", "#f9c49a"];
+  var BOARD_MIN_SCALE = 0.2;
+  var BOARD_MAX_SCALE = 4;
+  var BOARD_DEFAULT_SCALE = 1;
+  var BOARD_COMPOSERS = {
+    photo: { title: "Ajouter une photo", text: "Choisis une photo. Elle sera accrochée sur le tableau comme un polaroïd.", submit: "Accrocher la photo" },
+    postit: { title: "Écrire un post-it", text: "Écris un souvenir sur un post-it coloré, puis colle-le sur le tableau.", submit: "Coller le post-it" },
+    letter: { title: "Écrire une lettre", text: "Écris une lettre à un ami. Seul cette personne pourra l'ouvrir.", submit: "Sceller la lettre" },
+    audio: { title: "Ajouter un son", text: "Choisis un fichier son, ou enregistre un vocal avec le micro.", submit: "Ajouter le son" },
+    mic: { title: "Enregistrer un vocal", text: "Enregistre un petit message vocal avec ton micro.", submit: "Ajouter le vocal" }
+  };
+  var bActive = new Map();
+  var bRaf = 0;
+
+  function currentView() {
+    return appEl.getAttribute("data-view") || "pixel";
+  }
+
+  function bRound(n) {
+    return Math.round(n * 100) / 100;
+  }
+
+  function requestBoardDraw() {
+    if (bRaf) return;
+    bRaf = requestAnimationFrame(function () {
+      bRaf = 0;
+      drawBoard();
+    });
+  }
+
+  function resizeBoard() {
+    if (!boardWrap) return;
+    var rect = boardWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var dpr = window.devicePixelRatio || 1;
+    state.board.viewW = rect.width;
+    state.board.viewH = rect.height;
+    boardCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+    boardCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+    boardCanvas.style.width = rect.width + "px";
+    boardCanvas.style.height = rect.height + "px";
+    if (!state.board.viewInit) {
+      state.board.viewInit = true;
+      state.board.cam.x = rect.width / 2;
+      state.board.cam.y = rect.height / 2;
+    }
+    updateBoardZoomLabel();
+    requestBoardDraw();
+  }
+
+  function updateBoardZoomLabel() {
+    if (currentView() !== "board") return;
+    zoomLabel.textContent = Math.round(state.board.cam.scale * 100) + " %";
+  }
+
+  function boardSetStatus(status) {
+    state.board.status = status;
+    if (!boardStatus) return;
+    var labels = { local: "Mode local", connecting: "Connexion…", online: "En ligne", offline: "Hors ligne" };
+    boardStatus.textContent = labels[status] || status;
+    boardStatus.className = "status status--" + status;
+  }
+
+  function boardDims(item) {
+    return (item && BOARD_DIMS[item.type]) || { w: 0, h: 0 };
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
+  function shortDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+
+  function longDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function formatDuration(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ":" + (r < 10 ? "0" + r : String(r));
+  }
+
+  function wrapCanvasText(c, text, maxWidth, maxLines) {
+    var paragraphs = String(text || "").split(/\r?\n/);
+    var lines = [];
+    paragraphs.forEach(function (p) {
+      var words = p.split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        lines.push("");
+        return;
+      }
+      var cur = "";
+      words.forEach(function (word) {
+        var test = cur ? cur + " " + word : word;
+        if (c.measureText(test).width <= maxWidth) {
+          cur = test;
+          return;
+        }
+        if (cur) {
+          lines.push(cur);
+          cur = "";
+        }
+        if (c.measureText(word).width <= maxWidth) {
+          cur = word;
+          return;
+        }
+        var chunk = "";
+        for (var i = 0; i < word.length; i++) {
+          var t2 = chunk + word[i];
+          if (c.measureText(t2).width > maxWidth && chunk) {
+            lines.push(chunk);
+            chunk = word[i];
+          } else {
+            chunk = t2;
+          }
+        }
+        cur = chunk;
+      });
+      if (cur) lines.push(cur);
+    });
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      var last = lines[maxLines - 1] || "";
+      while (last.length && c.measureText(last + "…").width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + "…";
+    }
+    return lines;
+  }
+
+  function boardMediaUrl(path) {
+    if (!path || !state.client) return "";
+    try {
+      return state.client.storage.from("souvenirs").getPublicUrl(path).data.publicUrl;
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function getBoardImage(item) {
+    if (!item || item.type !== "photo" || !item.media_path) return null;
+    var entry = state.board.images[item.id];
+    if (entry) return entry.loaded ? entry.img : null;
+    var url = boardMediaUrl(item.media_path);
+    if (!url) return null;
+    var img = new Image();
+    entry = { img: img, loaded: false };
+    state.board.images[item.id] = entry;
+    img.onload = function () {
+      entry.loaded = true;
+      requestBoardDraw();
+    };
+    img.onerror = function () {
+      entry.failed = true;
+      requestBoardDraw();
+    };
+    img.src = url;
+    return null;
+  }
+
+  function drawBoard() {
+    var dpr = window.devicePixelRatio || 1;
+    var w = state.board.viewW;
+    var h = state.board.viewH;
+    if (!w || !h) return;
+    var cam = state.board.cam;
+    var s = cam.scale;
+
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.fillStyle = "#0b0b0d";
+    bctx.fillRect(0, 0, w, h);
+
+    var step = 100;
+    while (step * s < 46) step *= 2;
+    var minX = (0 - cam.x) / s;
+    var maxX = (w - cam.x) / s;
+    var minY = (0 - cam.y) / s;
+    var maxY = (h - cam.y) / s;
+    bctx.strokeStyle = "rgba(255, 255, 255, 0.055)";
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    var gx;
+    for (gx = Math.floor(minX / step) * step; gx <= maxX; gx += step) {
+      var lx = Math.round(cam.x + gx * s) + 0.5;
+      bctx.moveTo(lx, 0);
+      bctx.lineTo(lx, h);
+    }
+    var gy;
+    for (gy = Math.floor(minY / step) * step; gy <= maxY; gy += step) {
+      var ly = Math.round(cam.y + gy * s) + 0.5;
+      bctx.moveTo(0, ly);
+      bctx.lineTo(w, ly);
+    }
+    bctx.stroke();
+
+    bctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    bctx.beginPath();
+    if (cam.x >= 0 && cam.x <= w) {
+      bctx.moveTo(Math.round(cam.x) + 0.5, 0);
+      bctx.lineTo(Math.round(cam.x) + 0.5, h);
+    }
+    if (cam.y >= 0 && cam.y <= h) {
+      bctx.moveTo(0, Math.round(cam.y) + 0.5);
+      bctx.lineTo(w, Math.round(cam.y) + 0.5);
+    }
+    bctx.stroke();
+
+    bctx.save();
+    bctx.translate(cam.x, cam.y);
+    bctx.scale(s, s);
+
+    var i;
+    for (i = 0; i < state.board.order.length; i++) {
+      var st = state.board.items.get(state.board.order[i]);
+      if (st && st.type === "stroke") drawBoardStroke(st.points, st.size, s);
+    }
+    for (i = 0; i < state.board.order.length; i++) {
+      var it = state.board.items.get(state.board.order[i]);
+      if (it && it.type !== "stroke") drawBoardItem(it);
+    }
+    if (state.board.draft && state.board.draft.length) drawBoardStroke(state.board.draft, 4, s);
+
+    bctx.restore();
+  }
+
+  function drawBoardStroke(points, size, s) {
+    if (!points || !points.length) return;
+    var lw = Math.max(1, Number(size) || 4);
+    bctx.save();
+    bctx.lineJoin = "round";
+    bctx.lineCap = "round";
+    bctx.beginPath();
+    bctx.moveTo(points[0][0], points[0][1]);
+    if (points.length === 1) {
+      bctx.lineTo(points[0][0] + 0.01, points[0][1] + 0.01);
+    } else {
+      for (var i = 1; i < points.length; i++) {
+        if (!points[i]) continue;
+        bctx.lineTo(points[i][0], points[i][1]);
+      }
+    }
+    bctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    bctx.lineWidth = lw * 2.4;
+    bctx.shadowColor = "rgba(255, 255, 255, 0.95)";
+    bctx.shadowBlur = Math.max(10, 20 * s);
+    bctx.stroke();
+    bctx.shadowBlur = 0;
+    bctx.strokeStyle = "rgba(255, 255, 255, 0.97)";
+    bctx.lineWidth = lw;
+    bctx.stroke();
+    bctx.restore();
+  }
+
+  function drawBoardItem(item) {
+    var d = boardDims(item);
+    if (!d.w) return;
+    var w = d.w;
+    var h = d.h;
+    bctx.save();
+    bctx.translate(item.x, item.y);
+    bctx.rotate(((Number(item.rotation) || 0) * Math.PI) / 180);
+
+    if (item.type === "postit") {
+      bctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      bctx.shadowBlur = 24;
+      bctx.shadowOffsetY = 10;
+      roundRect(bctx, -w / 2, -h / 2, w, h, 5);
+      bctx.fillStyle = item.color || "#f7e27a";
+      bctx.fill();
+      bctx.shadowColor = "transparent";
+      bctx.shadowBlur = 0;
+      bctx.shadowOffsetY = 0;
+      bctx.beginPath();
+      bctx.moveTo(w / 2 - 24, h / 2);
+      bctx.lineTo(w / 2, h / 2 - 24);
+      bctx.lineTo(w / 2, h / 2);
+      bctx.closePath();
+      bctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+      bctx.fill();
+      bctx.fillStyle = "#18181b";
+      bctx.font = "600 16px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      bctx.textAlign = "left";
+      bctx.textBaseline = "top";
+      var lines = wrapCanvasText(bctx, String(item.body || ""), w - 32, 7);
+      for (var i = 0; i < lines.length; i++) {
+        bctx.fillText(lines[i], -w / 2 + 16, -h / 2 + 22 + i * 22);
+      }
+      bctx.font = "500 11px ui-monospace, Menlo, monospace";
+      bctx.fillStyle = "rgba(24, 24, 27, 0.58)";
+      bctx.textAlign = "right";
+      bctx.textBaseline = "bottom";
+      bctx.fillText(String(item.owner_name || ""), w / 2 - 28, h / 2 - 10);
+      bctx.restore();
+      return;
+    }
+
+    if (item.type === "photo") {
+      var pad = 15;
+      var imgSize = w - pad * 2;
+      bctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      bctx.shadowBlur = 24;
+      bctx.shadowOffsetY = 10;
+      roundRect(bctx, -w / 2, -h / 2, w, h, 5);
+      bctx.fillStyle = "#f2efe8";
+      bctx.fill();
+      bctx.shadowColor = "transparent";
+      bctx.shadowBlur = 0;
+      bctx.shadowOffsetY = 0;
+      var x0 = -w / 2 + pad;
+      var y0 = -h / 2 + pad;
+      bctx.save();
+      bctx.beginPath();
+      bctx.rect(x0, y0, imgSize, imgSize);
+      bctx.clip();
+      var img = getBoardImage(item);
+      if (img && img.naturalWidth) {
+        var iw = img.naturalWidth;
+        var ih = img.naturalHeight;
+        var k = Math.max(imgSize / iw, imgSize / ih);
+        bctx.drawImage(img, x0 + (imgSize - iw * k) / 2, y0 + (imgSize - ih * k) / 2, iw * k, ih * k);
+      } else {
+        bctx.fillStyle = "#d6d2c8";
+        bctx.fillRect(x0, y0, imgSize, imgSize);
+        bctx.fillStyle = "#8a867c";
+        bctx.font = "500 13px system-ui, sans-serif";
+        bctx.textAlign = "center";
+        bctx.textBaseline = "middle";
+        bctx.fillText("Photo…", 0, y0 + imgSize / 2);
+      }
+      bctx.restore();
+      bctx.fillStyle = "#57534e";
+      bctx.font = "500 12px system-ui, sans-serif";
+      bctx.textAlign = "center";
+      bctx.textBaseline = "middle";
+      bctx.fillText("souvenir · " + shortDate(item.created_at), 0, h / 2 - 27);
+      bctx.restore();
+      return;
+    }
+
+    if (item.type === "letter") {
+      bctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      bctx.shadowBlur = 24;
+      bctx.shadowOffsetY = 10;
+      roundRect(bctx, -w / 2, -h / 2, w, h, 8);
+      bctx.fillStyle = "#f2efe8";
+      bctx.fill();
+      bctx.shadowColor = "transparent";
+      bctx.shadowBlur = 0;
+      bctx.shadowOffsetY = 0;
+      bctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
+      bctx.lineWidth = 1.5;
+      bctx.beginPath();
+      bctx.moveTo(-w / 2 + 2, -h / 2 + 1);
+      bctx.lineTo(0, 9);
+      bctx.lineTo(w / 2 - 2, -h / 2 + 1);
+      bctx.stroke();
+      bctx.beginPath();
+      bctx.arc(0, 7, 15, 0, Math.PI * 2);
+      bctx.fillStyle = "#18181b";
+      bctx.fill();
+      bctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      bctx.lineWidth = 1.2;
+      bctx.stroke();
+      bctx.fillStyle = "#ffffff";
+      bctx.font = "600 14px system-ui, sans-serif";
+      bctx.textAlign = "center";
+      bctx.textBaseline = "middle";
+      bctx.fillText("✉", 0, 8);
+      bctx.fillStyle = "#292524";
+      bctx.font = "600 13px system-ui, sans-serif";
+      bctx.textBaseline = "bottom";
+      bctx.fillText("Pour " + String(item.recipient_name || "?"), 0, h / 2 - 12);
+      bctx.textAlign = "left";
+      bctx.textBaseline = "top";
+      if (item.opened) {
+        bctx.fillStyle = "rgba(41, 37, 36, 0.6)";
+        bctx.font = "500 10px ui-monospace, Menlo, monospace";
+        bctx.fillText("OUVERTE", -w / 2 + 10, -h / 2 + 10);
+      } else if (item.is_recipient) {
+        bctx.fillStyle = "#18181b";
+        bctx.font = "700 10px ui-monospace, Menlo, monospace";
+        bctx.fillText("POUR TOI", -w / 2 + 10, -h / 2 + 10);
+      }
+      bctx.restore();
+      return;
+    }
+
+    if (item.type === "audio") {
+      roundRect(bctx, -w / 2, -h / 2, w, h, 18);
+      bctx.fillStyle = "#16161b";
+      bctx.fill();
+      bctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+      bctx.lineWidth = 1.4;
+      bctx.stroke();
+      var bx = -w / 2 + 40;
+      bctx.beginPath();
+      bctx.arc(bx, 0, 20, 0, Math.PI * 2);
+      bctx.fillStyle = "#f4f4f5";
+      bctx.fill();
+      bctx.fillStyle = "#0a0a0b";
+      if (state.board.playingId === item.id) {
+        bctx.fillRect(bx - 6, -7, 4, 14);
+        bctx.fillRect(bx + 2, -7, 4, 14);
+      } else {
+        bctx.beginPath();
+        bctx.moveTo(bx - 5, -8);
+        bctx.lineTo(bx + 8, 0);
+        bctx.lineTo(bx - 5, 8);
+        bctx.closePath();
+        bctx.fill();
+      }
+      var seed = 0;
+      var idStr = String(item.id || "");
+      for (var q = 0; q < idStr.length; q++) seed = (seed * 31 + idStr.charCodeAt(q)) % 9973;
+      var barX = -w / 2 + 74;
+      for (var b = 0; b < 16; b++) {
+        var bh = 6 + ((seed * (b * 7 + 11)) % 20);
+        bctx.fillStyle = "rgba(255, 255, 255, " + (0.4 + ((b * 5 + seed) % 5) * 0.1) + ")";
+        roundRect(bctx, barX + b * 8.4, -9 - bh / 2, 3.4, bh, 1.7);
+        bctx.fill();
+      }
+      bctx.fillStyle = "#c9c9d1";
+      bctx.font = "500 11.5px system-ui, sans-serif";
+      bctx.textAlign = "left";
+      bctx.textBaseline = "middle";
+      bctx.fillText(
+        "Son de " + String(item.owner_name || "") + (item.duration ? " · " + formatDuration(item.duration) : ""),
+        barX,
+        22
+      );
+      bctx.restore();
+      return;
+    }
+
+    bctx.restore();
+  }
+
+  function bLocalPoint(e) {
+    var rect = boardCanvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function bWorld(px, py) {
+    var cam = state.board.cam;
+    return { x: (px - cam.x) / cam.scale, y: (py - cam.y) / cam.scale };
+  }
+
+  function boardHit(wx, wy) {
+    var order = state.board.order;
+    for (var i = order.length - 1; i >= 0; i--) {
+      var it = state.board.items.get(order[i]);
+      if (!it || it.type === "stroke") continue;
+      var d = boardDims(it);
+      if (!d.w) continue;
+      var dx = wx - it.x;
+      var dy = wy - it.y;
+      var a = -((Number(it.rotation) || 0) * Math.PI) / 180;
+      var lx = dx * Math.cos(a) - dy * Math.sin(a);
+      var ly = dx * Math.sin(a) + dy * Math.cos(a);
+      if (Math.abs(lx) <= d.w / 2 && Math.abs(ly) <= d.h / 2) return it;
+    }
+    return null;
+  }
+
+  function addBoardItem(item) {
+    if (!item || !item.id || state.board.items.has(item.id)) return;
+    state.board.items.set(item.id, item);
+    state.board.order.push(item.id);
+    if (item.type === "photo") getBoardImage(item);
+    requestBoardDraw();
+  }
+
+  function removeBoardItem(id) {
+    if (!state.board.items.has(id)) return;
+    state.board.items.delete(id);
+    delete state.board.images[id];
+    state.board.order = state.board.order.filter(function (x) {
+      return x !== id;
+    });
+    if (state.board.playingId === id) state.board.playingId = null;
+    requestBoardDraw();
+  }
+
+  function mergeBoardItems(list) {
+    var seen = {};
+    var changed = false;
+    list.forEach(function (it) {
+      if (!it || !it.id) return;
+      seen[it.id] = true;
+      if (!state.board.items.has(it.id)) {
+        state.board.items.set(it.id, it);
+        state.board.order.push(it.id);
+        if (it.type === "photo") getBoardImage(it);
+        changed = true;
+      } else {
+        var cur = state.board.items.get(it.id);
+        if (
+          Boolean(cur.opened) !== Boolean(it.opened) ||
+          Boolean(cur.is_recipient) !== Boolean(it.is_recipient) ||
+          Boolean(cur.is_owner) !== Boolean(it.is_owner)
+        ) {
+          cur.opened = it.opened;
+          cur.is_recipient = it.is_recipient;
+          cur.is_owner = it.is_owner;
+          changed = true;
+        }
+      }
+    });
+    var before = state.board.order.length;
+    state.board.order = state.board.order.filter(function (id) {
+      if (seen[id]) return true;
+      state.board.items.delete(id);
+      delete state.board.images[id];
+      return false;
+    });
+    if (state.board.order.length !== before) changed = true;
+    if (changed) requestBoardDraw();
+  }
+
+  function startBoardPoll() {
+    stopBoardPoll();
+    if (!REMOTE || !state.client) {
+      boardSetStatus("local");
+      return;
+    }
+    boardSetStatus(state.board.status === "online" ? "online" : "connecting");
+    state.board.pollTimer = setInterval(pollBoard, 3000);
+    pollBoard();
+  }
+
+  function stopBoardPoll() {
+    if (state.board.pollTimer) {
+      clearInterval(state.board.pollTimer);
+      state.board.pollTimer = null;
+    }
+    state.board.pollBusy = false;
+  }
+
+  function pollBoard() {
+    if (!state.client || state.board.pollBusy) return;
+    state.board.pollBusy = true;
+    var token = state.account ? state.account.token : "";
+    state.client
+      .rpc("board_list", { p_token: token })
+      .then(function (res) {
+        state.board.pollBusy = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        mergeBoardItems(data.items || []);
+        boardSetStatus("online");
+      })
+      .catch(function (err) {
+        state.board.pollBusy = false;
+        console.warn("Tableau :", err);
+        boardSetStatus("offline");
+      });
+  }
+
+  function refreshBoardCursor() {
+    var tool = state.board.tool;
+    var c = "default";
+    if (tool === "pencil") c = "crosshair";
+    else if (tool !== "move") c = "copy";
+    else if (state.board.hoverHit) c = "pointer";
+    boardCanvas.style.cursor = c;
+  }
+
+  function setBoardTool(tool) {
+    if (["move", "pencil", "photo", "postit", "letter", "audio", "mic"].indexOf(tool) === -1) return;
+    state.board.tool = tool;
+    state.board.hoverHit = false;
+    if (tool !== "pencil") state.board.draft = null;
+    if (state.board.gesture && state.board.gesture.type === "draw") state.board.gesture = null;
+    if (boardTools) {
+      boardTools.querySelectorAll("[data-board-tool]").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-board-tool") === tool ? "true" : "false");
+      });
+    }
+    refreshBoardCursor();
+    requestBoardDraw();
+  }
+
+  function boardPress(pt) {
+    var tool = state.board.tool;
+    if (tool === "pencil") {
+      if (!ensureAccount("Il faut un compte pour dessiner sur le tableau. Crée-le, ou connecte-toi.")) return;
+      var wp = bWorld(pt.x, pt.y);
+      state.board.gesture = { type: "draw" };
+      state.board.draft = [[bRound(wp.x), bRound(wp.y)]];
+      boardCanvas.classList.add("is-drawing");
+      requestBoardDraw();
+      return;
+    }
+    if (tool === "move") {
+      var w2 = bWorld(pt.x, pt.y);
+      var hit = boardHit(w2.x, w2.y);
+      if (hit) openBoardItem(hit);
+      return;
+    }
+    if (tool === "photo" || tool === "postit" || tool === "letter" || tool === "audio" || tool === "mic") {
+      if (!ensureAccount("Il faut un compte pour ajouter un souvenir sur le tableau. Crée-le, ou connecte-toi.")) return;
+      var w3 = bWorld(pt.x, pt.y);
+      openBoardComposer(tool, w3.x, w3.y);
+    }
+  }
+
+  function startBoardPan(x, y) {
+    state.board.gesture = { type: "pan", x: x, y: y, camX: state.board.cam.x, camY: state.board.cam.y };
+    boardCanvas.classList.add("is-panning");
+  }
+
+  function continueBoardPan(x, y) {
+    var g = state.board.gesture;
+    if (!g || g.type !== "pan") return;
+    state.board.cam.x = g.camX + (x - g.x);
+    state.board.cam.y = g.camY + (y - g.y);
+    requestBoardDraw();
+  }
+
+  function startBoardPinch() {
+    var pts = [];
+    bActive.forEach(function (p) {
+      pts.push(p);
+    });
+    if (pts.length < 2) return;
+    var a = pts[0];
+    var b = pts[1];
+    var midX = (a.x + b.x) / 2;
+    var midY = (a.y + b.y) / 2;
+    var cam = state.board.cam;
+    state.board.gesture = {
+      type: "pinch",
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      worldX: (midX - cam.x) / cam.scale,
+      worldY: (midY - cam.y) / cam.scale,
+      scale: cam.scale
+    };
+    state.board.draft = null;
+    boardCanvas.classList.remove("is-drawing");
+    requestBoardDraw();
+  }
+
+  function continueBoardPinch() {
+    var pts = [];
+    bActive.forEach(function (p) {
+      pts.push(p);
+    });
+    var g = state.board.gesture;
+    if (pts.length < 2 || !g || g.type !== "pinch") return;
+    var a = pts[0];
+    var b = pts[1];
+    var midX = (a.x + b.x) / 2;
+    var midY = (a.y + b.y) / 2;
+    var factor = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / g.dist;
+    var ns = clamp(g.scale * factor, BOARD_MIN_SCALE, BOARD_MAX_SCALE);
+    state.board.cam.scale = ns;
+    state.board.cam.x = midX - g.worldX * ns;
+    state.board.cam.y = midY - g.worldY * ns;
+    updateBoardZoomLabel();
+    requestBoardDraw();
+  }
+
+  function endBoardGesture() {
+    state.board.gesture = null;
+    boardCanvas.classList.remove("is-drawing", "is-panning");
+    requestBoardDraw();
+  }
+
+  function finishBoardStroke() {
+    var pts = state.board.draft;
+    state.board.draft = null;
+    state.board.gesture = null;
+    boardCanvas.classList.remove("is-drawing");
+    requestBoardDraw();
+    if (!pts || !pts.length) return;
+    if (pts.length === 1) pts.push([bRound(pts[0][0] + 0.5), bRound(pts[0][1] + 0.5)]);
+    if (pts.length > 4000) {
+      var step = Math.ceil(pts.length / 4000);
+      var thin = [];
+      for (var i = 0; i < pts.length; i += step) thin.push(pts[i]);
+      var last = pts[pts.length - 1];
+      if (thin[thin.length - 1] !== last) thin.push(last);
+      pts = thin;
+    }
+    if (!state.client || !state.account) return;
+    state.client
+      .rpc("board_add_stroke", { p_token: state.account.token, p_points: pts, p_size: 4 })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) lostSession(data.error);
+          else toast(data.error);
+          return;
+        }
+        if (data.item) addBoardItem(data.item);
+      })
+      .catch(function (err) {
+        console.warn("Dessin non enregistré :", err);
+        toast("Dessin non enregistré. Vérifie ta connexion.");
+      });
+  }
+
+  boardCanvas.addEventListener("pointerdown", function (e) {
+    if (e.target !== boardCanvas) return;
+    try {
+      boardCanvas.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* ignore */
+    }
+    var pt = bLocalPoint(e);
+    bActive.set(e.pointerId, { x: pt.x, y: pt.y });
+    if (e.pointerType === "touch") {
+      if (bActive.size === 1) {
+        boardPress(pt);
+      } else if (bActive.size === 2) {
+        state.board.gesture = null;
+        state.board.draft = null;
+        startBoardPinch();
+      }
+      return;
+    }
+    if (e.button === 2 || e.button === 1 || state.board.spaceDown) {
+      startBoardPan(pt.x, pt.y);
+    } else if (e.button === 0) {
+      boardPress(pt);
+    }
+  });
+
+  boardCanvas.addEventListener("pointermove", function (e) {
+    var pt = bLocalPoint(e);
+    if (bActive.has(e.pointerId)) bActive.set(e.pointerId, { x: pt.x, y: pt.y });
+    state.board.pointerX = pt.x;
+    state.board.pointerY = pt.y;
+    state.board.pointerInside = true;
+    var g = state.board.gesture;
+    if (g) {
+      if (g.type === "draw") {
+        var wp = bWorld(pt.x, pt.y);
+        var draft = state.board.draft || [];
+        var last = draft[draft.length - 1];
+        var minDist = 1.5 / state.board.cam.scale;
+        if (!last || Math.hypot(wp.x - last[0], wp.y - last[1]) >= minDist) {
+          if (draft.length < 4000) draft.push([bRound(wp.x), bRound(wp.y)]);
+          state.board.draft = draft;
+        }
+      } else if (g.type === "pan") {
+        continueBoardPan(pt.x, pt.y);
+      } else if (g.type === "pinch") {
+        continueBoardPinch();
+      }
+      requestBoardDraw();
+      return;
+    }
+    if (state.board.tool === "move" && e.pointerType !== "touch") {
+      var w = bWorld(pt.x, pt.y);
+      var hover = Boolean(boardHit(w.x, w.y));
+      if (hover !== state.board.hoverHit) {
+        state.board.hoverHit = hover;
+        refreshBoardCursor();
+      }
+    }
+  });
+
+  function releaseBoardPointer(e) {
+    bActive.delete(e.pointerId);
+    var g = state.board.gesture;
+    if (!g) return;
+    if (g.type === "pinch") {
+      if (bActive.size === 0) endBoardGesture();
+      return;
+    }
+    if (g.type === "draw") {
+      finishBoardStroke();
+      return;
+    }
+    endBoardGesture();
+  }
+
+  boardCanvas.addEventListener("pointerup", releaseBoardPointer);
+  boardCanvas.addEventListener("pointercancel", releaseBoardPointer);
+
+  boardCanvas.addEventListener("pointerleave", function () {
+    state.board.pointerInside = false;
+    if (state.board.hoverHit) {
+      state.board.hoverHit = false;
+      refreshBoardCursor();
+    }
+  });
+
+  boardCanvas.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+
+  boardCanvas.addEventListener(
+    "wheel",
+    function (e) {
+      e.preventDefault();
+      var pt = bLocalPoint(e);
+      var factor = Math.exp(-e.deltaY * 0.0015);
+      bZoomAt(pt.x, pt.y, factor);
+    },
+    { passive: false }
+  );
+
+  function bZoomAt(px, py, factor) {
+    var cam = state.board.cam;
+    var s = cam.scale;
+    var ns = clamp(s * factor, BOARD_MIN_SCALE, BOARD_MAX_SCALE);
+    if (ns === s) return;
+    var wx = (px - cam.x) / s;
+    var wy = (py - cam.y) / s;
+    cam.scale = ns;
+    cam.x = px - wx * ns;
+    cam.y = py - wy * ns;
+    updateBoardZoomLabel();
+    requestBoardDraw();
+  }
+
+  function bZoomCenter(factor) {
+    bZoomAt(state.board.viewW / 2, state.board.viewH / 2, factor);
+  }
+
+  function bResetView() {
+    state.board.cam.scale = BOARD_DEFAULT_SCALE;
+    state.board.cam.x = state.board.viewW / 2;
+    state.board.cam.y = state.board.viewH / 2;
+    updateBoardZoomLabel();
+    requestBoardDraw();
+  }
+
+  function boardPostitColorDefault() {
+    return POSTIT_COLORS[Math.floor(Math.random() * POSTIT_COLORS.length)];
+  }
+
+  function randomTilt() {
+    var t = Math.floor(Math.random() * 19) - 9;
+    return t === 0 ? 4 : t;
+  }
+
+  function boardErrorReset() {
+    boardModalError.hidden = true;
+    boardModalError.textContent = "";
+  }
+
+  function showBoardError(message) {
+    boardModalError.textContent = message;
+    boardModalError.hidden = false;
+  }
+
+  function setBoardRotation(value) {
+    var t = clamp(Math.round(Number(value) || 0), -30, 30);
+    boardRotation.value = String(t);
+    boardRotationLabel.textContent = t + "°";
+  }
+
+  function clearBoardCompose() {
+    var c = state.board.compose;
+    if (c) {
+      if (c.timer) {
+        clearInterval(c.timer);
+        c.timer = null;
+      }
+      if (c.recorder) {
+        try {
+          if (c.recorder.state !== "inactive") c.recorder.stop();
+        } catch (err) {
+          /* ignore */
+        }
+        c.recorder = null;
+      }
+      if (c.stream) {
+        c.stream.getTracks().forEach(function (t) {
+          t.stop();
+        });
+        c.stream = null;
+      }
+      if (c.photoUrl) URL.revokeObjectURL(c.photoUrl);
+      if (c.previewUrl) URL.revokeObjectURL(c.previewUrl);
+      c.recording = false;
+      state.board.compose = null;
+    }
+    boardAudioPreview.pause();
+    boardAudioPreview.removeAttribute("src");
+    boardAudioPreview.hidden = true;
+    boardModal.hidden = true;
+    boardErrorReset();
+  }
+
+  function renderPostitColors() {
+    var c = state.board.compose;
+    boardPostitColors.innerHTML = "";
+    POSTIT_COLORS.forEach(function (color) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "postit-swatch";
+      btn.style.background = color;
+      btn.title = "Couleur du post-it";
+      btn.setAttribute("aria-label", "Couleur du post-it " + color);
+      btn.setAttribute("aria-pressed", c && c.color === color ? "true" : "false");
+      btn.addEventListener("click", function () {
+        if (!state.board.compose) return;
+        state.board.compose.color = color;
+        renderPostitColors();
+      });
+      boardPostitColors.appendChild(btn);
+    });
+  }
+
+  function openBoardComposer(kind, x, y) {
+    var cfg = BOARD_COMPOSERS[kind];
+    if (!cfg) return;
+    clearBoardCompose();
+    state.board.compose = {
+      kind: kind,
+      x: x,
+      y: y,
+      file: null,
+      duration: 0,
+      color: boardPostitColorDefault(),
+      photoUrl: "",
+      previewUrl: "",
+      recording: false,
+      recorder: null,
+      stream: null,
+      chunks: [],
+      timer: null,
+      startedAt: 0
+    };
+    boardErrorReset();
+    boardModalTitle.textContent = cfg.title;
+    boardModalText.textContent = cfg.text;
+    boardSubmit.textContent = cfg.submit;
+    boardSubmit.disabled = false;
+    boardPhotoFields.hidden = kind !== "photo";
+    boardPostitFields.hidden = kind !== "postit";
+    boardLetterFields.hidden = kind !== "letter";
+    boardAudioFields.hidden = !(kind === "audio" || kind === "mic");
+    boardAudioFileFields.hidden = kind !== "audio";
+    boardMicFields.hidden = kind !== "mic";
+    boardRotationField.hidden = false;
+    boardPhotoFile.value = "";
+    boardPhotoLabel.textContent = "Choisir une photo";
+    boardPhotoPreview.hidden = true;
+    boardPhotoPreview.removeAttribute("src");
+    boardPostitText.value = "";
+    boardLetterText.value = "";
+    boardLetterText.disabled = false;
+    boardLetterTo.disabled = false;
+    boardLetterNoFriends.hidden = true;
+    boardAudioFile.value = "";
+    boardAudioLabel.textContent = "Choisir un son";
+    boardMicBtn.disabled = false;
+    boardMicBtn.textContent = "● Enregistrer";
+    boardMicState.textContent = "Appuie pour t'enregistrer (20 s max).";
+    setBoardRotation(randomTilt());
+    renderPostitColors();
+    if (kind === "letter") loadLetterRecipients();
+    boardModal.hidden = false;
+    setTimeout(function () {
+      if (kind === "postit") boardPostitText.focus();
+      else if (kind === "letter" && !boardLetterTo.disabled) boardLetterText.focus();
+    }, 40);
+  }
+
+  function boardFileExt(file, kind) {
+    var name = String(file && file.name ? file.name : "");
+    var m = name.match(/\.([A-Za-z0-9]{1,5})$/);
+    if (m) {
+      var ext = "." + m[1].toLowerCase();
+      if (kind === "photo" && /^\.(jpe?g|png|webp|gif)$/.test(ext)) return ext;
+      if (kind !== "photo" && /^\.(mp3|wav|ogg|oga|m4a|webm|aac|opus)$/.test(ext)) return ext;
+    }
+    var type = String(file && file.type ? file.type : "").toLowerCase();
+    var map = {
+      "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+      "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+      "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/webm": ".webm", "audio/aac": ".aac"
+    };
+    if (map[type]) return map[type];
+    return kind === "photo" ? ".jpg" : ".webm";
+  }
+
+  function boardUuid() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    } catch (err) {
+      /* ignore */
+    }
+    var s = "";
+    for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+    return s.slice(0, 8) + "-" + s.slice(8, 12) + "-" + s.slice(12, 16) + "-" + s.slice(16, 20) + "-" + s.slice(20);
+  }
+
+  function uploadBoardFile(file, kind) {
+    var ext = boardFileExt(file, kind);
+    var path = state.account.account_id + "/" + boardUuid() + ext;
+    var type;
+    if (kind === "photo") type = file.type || "image/jpeg";
+    else if (file.type && file.type.indexOf(";") === -1 && /^audio\//i.test(file.type)) type = file.type;
+    else type = "audio/webm";
+    return state.client.storage
+      .from("souvenirs")
+      .upload(path, file, { cacheControl: "3600", upsert: false, contentType: type })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        return path;
+      });
+  }
+
+  function onBoardPhotoChange() {
+    var c = state.board.compose;
+    if (!c || c.kind !== "photo") return;
+    var file = boardPhotoFile.files && boardPhotoFile.files[0];
+    if (!file) return;
+    boardErrorReset();
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type || "")) {
+      showBoardError("Formats acceptés : JPG, PNG, WEBP ou GIF.");
+      boardPhotoFile.value = "";
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      showBoardError("La photo doit faire 8 Mo au plus.");
+      boardPhotoFile.value = "";
+      return;
+    }
+    if (c.photoUrl) URL.revokeObjectURL(c.photoUrl);
+    c.file = file;
+    c.photoUrl = URL.createObjectURL(file);
+    boardPhotoLabel.textContent = file.name;
+    boardPhotoPreview.src = c.photoUrl;
+    boardPhotoPreview.hidden = false;
+  }
+
+  function onBoardAudioChange() {
+    var c = state.board.compose;
+    if (!c || (c.kind !== "audio" && c.kind !== "mic")) return;
+    var file = boardAudioFile.files && boardAudioFile.files[0];
+    if (!file) return;
+    boardErrorReset();
+    if (!/^audio\/(mpeg|mp3|wav|x-wav|ogg|webm|mp4|m4a|x-m4a|aac)/i.test(file.type || "")) {
+      showBoardError("Formats acceptés : MP3, WAV, OGG, M4A, WEBM ou AAC.");
+      boardAudioFile.value = "";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showBoardError("Le son doit faire 10 Mo au plus.");
+      boardAudioFile.value = "";
+      return;
+    }
+    if (c.previewUrl) URL.revokeObjectURL(c.previewUrl);
+    c.file = file;
+    c.duration = 0;
+    c.previewUrl = URL.createObjectURL(file);
+    boardAudioLabel.textContent = file.name;
+    boardAudioPreview.src = c.previewUrl;
+    boardAudioPreview.hidden = false;
+  }
+
+  function stopBoardMic() {
+    var c = state.board.compose;
+    if (c && c.recorder && c.recording) {
+      try {
+        c.recorder.stop();
+      } catch (err) {
+        /* ignore */
+      }
+    }
+  }
+
+  function toggleBoardMic() {
+    var c = state.board.compose;
+    if (!c) return;
+    if (c.recording) {
+      stopBoardMic();
+      return;
+    }
+    boardErrorReset();
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof window.MediaRecorder === "undefined") {
+      showBoardError("Le micro n'est pas disponible dans ce navigateur. Choisis plutôt un fichier son.");
+      return;
+    }
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then(function (stream) {
+        if (state.board.compose !== c) {
+          stream.getTracks().forEach(function (t) {
+            t.stop();
+          });
+          return;
+        }
+        var recorder;
+        try {
+          recorder = new MediaRecorder(stream);
+        } catch (err) {
+          stream.getTracks().forEach(function (t) {
+            t.stop();
+          });
+          showBoardError("Enregistrement impossible dans ce navigateur. Choisis plutôt un fichier son.");
+          return;
+        }
+        c.stream = stream;
+        c.recorder = recorder;
+        c.chunks = [];
+        c.recording = true;
+        c.startedAt = Date.now();
+        boardSubmit.disabled = true;
+        boardMicBtn.disabled = false;
+        boardMicBtn.textContent = "■ Arrêter";
+        boardMicState.textContent = "Enregistrement… 0:00";
+        boardAudioPreview.pause();
+        boardAudioPreview.hidden = true;
+
+        recorder.ondataavailable = function (ev) {
+          if (ev.data && ev.data.size) c.chunks.push(ev.data);
+        };
+        recorder.onstop = function () {
+          var secs = Math.max(1, Math.round((Date.now() - c.startedAt) / 1000));
+          c.recording = false;
+          if (c.timer) {
+            clearInterval(c.timer);
+            c.timer = null;
+          }
+          if (c.stream) {
+            c.stream.getTracks().forEach(function (t) {
+              t.stop();
+            });
+            c.stream = null;
+          }
+          var blob = null;
+          if (c.chunks.length) {
+            try {
+              blob = new Blob(c.chunks, { type: recorder.mimeType || "audio/webm" });
+            } catch (err) {
+              blob = null;
+            }
+          }
+          if (state.board.compose !== c) return;
+          boardSubmit.disabled = false;
+          boardMicBtn.disabled = false;
+          if (!blob) {
+            boardMicBtn.textContent = "● Enregistrer";
+            boardMicState.textContent = "Rien n'a été enregistré. Réessaie.";
+            return;
+          }
+          if (c.previewUrl) URL.revokeObjectURL(c.previewUrl);
+          c.file = blob;
+          c.duration = secs;
+          c.previewUrl = URL.createObjectURL(blob);
+          boardAudioPreview.src = c.previewUrl;
+          boardAudioPreview.hidden = false;
+          boardMicBtn.textContent = "Recommencer";
+          boardMicState.textContent = "Vocal enregistré (" + formatDuration(secs) + "). Écoute-le, ou recommence.";
+        };
+
+        recorder.start();
+        c.timer = setInterval(function () {
+          var sec = Math.floor((Date.now() - c.startedAt) / 1000);
+          if (state.board.compose !== c) return;
+          boardMicState.textContent = "Enregistrement… " + formatDuration(sec);
+          if (sec >= 20) stopBoardMic();
+        }, 250);
+      })
+      .catch(function (err) {
+        console.warn("Micro :", err);
+        if (state.board.compose === c) {
+          showBoardError("Micro impossible. Autorise le micro dans le navigateur.");
+        }
+      });
+  }
+
+  function boardSubmitDone(res) {
+    boardSubmit.disabled = false;
+    if (res.error) throw res.error;
+    var data = res.data || {};
+    if (data.error) {
+      if (/^Session/.test(data.error)) {
+        lostSession(data.error);
+        return;
+      }
+      showBoardError(data.error);
+      return;
+    }
+    if (data.item) addBoardItem(data.item);
+    clearBoardCompose();
+    setBoardTool("move");
+    toast("Souvenir ajouté sur le tableau.");
+  }
+
+  function boardSubmitFailed(err) {
+    boardSubmit.disabled = false;
+    console.warn("Souvenir non ajouté :", err);
+    var msg = "Envoi impossible. Vérifie ta connexion et réessaie.";
+    var text = String((err && err.message) || "");
+    if (err && (String(err.statusCode) === "413" || /exceeded|too large|maximum/i.test(text))) {
+      msg = "Fichier trop lourd (10 Mo max).";
+    } else if (/mime|not supported/i.test(text)) {
+      msg = "Ce format de fichier n'est pas accepté.";
+    }
+    showBoardError(msg);
+  }
+
+  function submitBoardCompose(e) {
+    e.preventDefault();
+    var c = state.board.compose;
+    if (!c) return;
+    if (!REMOTE) {
+      showBoardError("Le tableau a besoin de la connexion au serveur. Réessaie plus tard.");
+      return;
+    }
+    if (!ensureAccount("Il faut un compte pour ajouter un souvenir sur le tableau. Crée-le, ou connecte-toi.")) return;
+    if (boardSubmit.disabled) return;
+    if (c.recording) {
+      showBoardError("Arrête d'abord l'enregistrement.");
+      return;
+    }
+    boardErrorReset();
+    var rotation = clamp(Number(boardRotation.value) || 0, -45, 45);
+    var token = state.account.token;
+
+    if (c.kind === "postit") {
+      var text = boardPostitText.value.replace(/\r/g, "").trim();
+      if (!text) {
+        showBoardError("Écris quelque chose sur le post-it.");
+        boardPostitText.focus();
+        return;
+      }
+      boardSubmit.disabled = true;
+      state.client
+        .rpc("board_add_postit", {
+          p_token: token,
+          p_x: c.x,
+          p_y: c.y,
+          p_text: text,
+          p_color: c.color || POSTIT_COLORS[0],
+          p_rotation: rotation
+        })
+        .then(boardSubmitDone)
+        .catch(boardSubmitFailed);
+      return;
+    }
+
+    if (c.kind === "letter") {
+      var to = boardLetterTo.value;
+      if (!to) {
+        showBoardError("Choisis un ami à qui envoyer la lettre.");
+        return;
+      }
+      var letter = boardLetterText.value.replace(/\r/g, "").trim();
+      if (!letter) {
+        showBoardError("Écris le texte de ta lettre.");
+        boardLetterText.focus();
+        return;
+      }
+      boardSubmit.disabled = true;
+      state.client
+        .rpc("board_add_letter", {
+          p_token: token,
+          p_x: c.x,
+          p_y: c.y,
+          p_recipient: to,
+          p_text: letter,
+          p_rotation: rotation
+        })
+        .then(boardSubmitDone)
+        .catch(boardSubmitFailed);
+      return;
+    }
+
+    if (c.kind === "photo" || c.kind === "audio" || c.kind === "mic") {
+      var isPhoto = c.kind === "photo";
+      if (!c.file) {
+        showBoardError(isPhoto ? "Choisis une photo." : "Choisis un son, ou enregistre un vocal.");
+        return;
+      }
+      boardSubmit.disabled = true;
+      uploadBoardFile(c.file, isPhoto ? "photo" : "audio")
+        .then(function (path) {
+          return state.client.rpc("board_add_media", {
+            p_token: token,
+            p_type: isPhoto ? "photo" : "audio",
+            p_x: c.x,
+            p_y: c.y,
+            p_rotation: rotation,
+            p_width: isPhoto ? 210 : 250,
+            p_media_path: path,
+            p_duration: isPhoto ? null : Number(c.duration) || 0
+          });
+        })
+        .then(boardSubmitDone)
+        .catch(boardSubmitFailed);
+    }
+  }
+
+  function clearBoardPlaying() {
+    if (state.board.playingId) {
+      state.board.playingId = null;
+      requestBoardDraw();
+    }
+  }
+
+  function stopBoardAudio() {
+    try {
+      boardViewAudio.pause();
+    } catch (err) {
+      /* ignore */
+    }
+    boardViewAudio.removeAttribute("src");
+    boardViewAudio.hidden = true;
+    boardViewSoundLabel.hidden = true;
+    clearBoardPlaying();
+  }
+
+  function closeBoardView() {
+    stopBoardAudio();
+    boardViewImage.hidden = true;
+    boardViewImage.removeAttribute("src");
+    boardViewText.hidden = true;
+    boardViewText.textContent = "";
+    boardViewDelete.hidden = true;
+    state.board.viewItem = null;
+    boardViewModal.hidden = true;
+  }
+
+  function showBoardView(opts) {
+    stopBoardAudio();
+    state.board.viewItem = opts.item || null;
+    boardViewTitle.textContent = opts.title || "Souvenir";
+    boardViewMeta.textContent = opts.meta || "";
+    boardViewMeta.hidden = !opts.meta;
+    if (opts.imageUrl) {
+      boardViewImage.src = opts.imageUrl;
+      boardViewImage.hidden = false;
+    } else {
+      boardViewImage.hidden = true;
+      boardViewImage.removeAttribute("src");
+    }
+    if (opts.text) {
+      boardViewText.textContent = opts.text;
+      boardViewText.hidden = false;
+    } else {
+      boardViewText.hidden = true;
+      boardViewText.textContent = "";
+    }
+    if (opts.audioUrl) {
+      boardViewSoundLabel.textContent = opts.soundLabel || "Son";
+      boardViewSoundLabel.hidden = false;
+      boardViewAudio.src = opts.audioUrl;
+      boardViewAudio.hidden = false;
+      if (opts.autoplay) {
+        var p = boardViewAudio.play();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      }
+    } else {
+      boardViewAudio.hidden = true;
+      boardViewAudio.removeAttribute("src");
+      boardViewSoundLabel.hidden = true;
+    }
+    var item = opts.item;
+    var canDelete = Boolean(item && state.account && (item.is_owner || isAdmin()));
+    boardViewDelete.hidden = !canDelete;
+    boardViewDelete.disabled = false;
+    boardViewModal.hidden = false;
+  }
+
+  function openBoardItem(item) {
+    var me = state.account;
+
+    if (item.type === "letter") {
+      if (me && item.is_recipient) {
+        if (!state.client) {
+          toast("Connexion au serveur impossible. Réessaie.");
+          return;
+        }
+        state.client
+          .rpc("board_open_letter", { p_token: me.token, p_id: item.id })
+          .then(function (res) {
+            if (res.error) throw res.error;
+            var data = res.data || {};
+            if (data.error) {
+              if (/^Session/.test(data.error)) {
+                lostSession(data.error);
+                return;
+              }
+              toast(data.error);
+              return;
+            }
+            var letter = data.letter || {};
+            if (!item.opened) {
+              item.opened = true;
+              requestBoardDraw();
+            }
+            showBoardView({
+              item: item,
+              title: "Lettre de " + (letter.owner_name || item.owner_name),
+              meta: "Pour toi · écrite le " + longDate(letter.created_at || item.created_at),
+              text: letter.body || ""
+            });
+          })
+          .catch(function (err) {
+            console.warn("Lettre :", err);
+            toast("Impossible d'ouvrir la lettre. Réessaie.");
+          });
+        return;
+      }
+      if (me && item.is_owner) {
+        showBoardView({
+          item: item,
+          title: "Lettre pour " + (item.recipient_name || "?"),
+          meta: "Scellée le " + longDate(item.created_at) + ". Seul " + (item.recipient_name || "le destinataire") + " peut l'ouvrir."
+        });
+        return;
+      }
+      toast(
+        "Cette lettre est pour " + (item.recipient_name || "quelqu'un") + ". Seul " + (item.recipient_name || "son destinataire") + " peut l'ouvrir."
+      );
+      return;
+    }
+
+    if (item.type === "postit") {
+      showBoardView({
+        item: item,
+        title: "Post-it de " + (item.owner_name || ""),
+        meta: "Écrit le " + longDate(item.created_at),
+        text: String(item.body || "")
+      });
+      return;
+    }
+
+    if (item.type === "photo") {
+      showBoardView({
+        item: item,
+        title: "Photo de " + (item.owner_name || ""),
+        meta: "Accrochée le " + longDate(item.created_at) + " · inclinaison " + Math.round(Number(item.rotation) || 0) + "°",
+        imageUrl: boardMediaUrl(item.media_path)
+      });
+      return;
+    }
+
+    if (item.type === "audio") {
+      showBoardView({
+        item: item,
+        title: "Son de " + (item.owner_name || ""),
+        meta: "Ajouté le " + longDate(item.created_at) + (item.duration ? " · " + formatDuration(item.duration) : ""),
+        audioUrl: boardMediaUrl(item.media_path),
+        soundLabel: "Écoute le son",
+        autoplay: true
+      });
+    }
+  }
+
+  function deleteBoardViewItem() {
+    var item = state.board.viewItem;
+    if (!item || !state.client || !state.account) return;
+    if (boardViewDelete.disabled) return;
+    boardViewDelete.disabled = true;
+    state.client
+      .rpc("board_delete_item", { p_token: state.account.token, p_id: item.id })
+      .then(function (res) {
+        boardViewDelete.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        removeBoardItem(item.id);
+        closeBoardView();
+        toast("Souvenir supprimé.");
+      })
+      .catch(function (err) {
+        boardViewDelete.disabled = false;
+        console.warn("Suppression :", err);
+        toast("Suppression impossible. Vérifie ta connexion.");
+      });
+  }
+
+  function loadLetterRecipients() {
+    boardLetterTo.innerHTML = "";
+    boardLetterTo.disabled = false;
+    boardLetterText.disabled = false;
+    boardLetterNoFriends.hidden = true;
+    if (!state.client || !state.account) return;
+    state.client
+      .rpc("friend_list", { p_token: state.account.token })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) throw new Error(data.error);
+        if (!state.board.compose || state.board.compose.kind !== "letter") return;
+        var friends = data.friends || [];
+        if (!friends.length) {
+          boardLetterTo.disabled = true;
+          boardLetterText.disabled = true;
+          boardLetterNoFriends.hidden = false;
+          boardSubmit.disabled = true;
+          return;
+        }
+        boardLetterTo.disabled = false;
+        friends.forEach(function (f) {
+          var opt = document.createElement("option");
+          opt.value = f.username;
+          opt.textContent = f.username;
+          boardLetterTo.appendChild(opt);
+        });
+      })
+      .catch(function (err) {
+        console.warn("Amis :", err);
+        showBoardError("Impossible de charger tes amis. Vérifie ta connexion.");
+      });
+  }
+
+  /* ---------- Amis (menu d'accueil) ---------- */
+
+  function friendRow(username) {
+    var row = document.createElement("div");
+    row.className = "friend-row";
+    var name = document.createElement("span");
+    name.className = "friend-name";
+    name.textContent = username;
+    row.appendChild(name);
+    return row;
+  }
+
+  function friendButton(label, primary, onClick) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn " + (primary ? "btn-primary" : "btn-ghost");
+    btn.textContent = label;
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  function friendState(label) {
+    var s = document.createElement("span");
+    s.className = "friend-state";
+    s.textContent = label;
+    return s;
+  }
+
+  function friendNote(text) {
+    var p = document.createElement("p");
+    p.className = "friend-note";
+    p.textContent = text;
+    return p;
+  }
+
+  function loadFriendsPanel() {
+    if (!menuFriends) return;
+    if (!REMOTE || !state.account) {
+      friendAuth.hidden = false;
+      friendSearchForm.hidden = true;
+      friendSearchResults.hidden = true;
+      friendLists.hidden = true;
+      friendSearchResults.innerHTML = "";
+      friendIncoming.innerHTML = "";
+      friendOutgoing.innerHTML = "";
+      friendFriends.innerHTML = "";
+      friendIncoming.hidden = true;
+      friendOutgoing.hidden = true;
+      friendFriends.hidden = true;
+      return;
+    }
+    friendAuth.hidden = true;
+    friendSearchForm.hidden = false;
+    friendLists.hidden = false;
+    refreshFriendLists();
+  }
+
+  function refreshFriendLists() {
+    if (!state.client || !state.account) return;
+    state.client
+      .rpc("friend_list", { p_token: state.account.token })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) lostSession(data.error);
+          return;
+        }
+        renderFriendLists(data);
+      })
+      .catch(function (err) {
+        console.warn("Amis :", err);
+      });
+  }
+
+  function renderFriendLists(data) {
+    friendIncoming.innerHTML = "";
+    friendOutgoing.innerHTML = "";
+    friendFriends.innerHTML = "";
+    var incoming = data.incoming || [];
+    var outgoing = data.outgoing || [];
+    var friends = data.friends || [];
+
+    friendIncoming.hidden = !incoming.length;
+    if (incoming.length) {
+      var t1 = document.createElement("p");
+      t1.className = "friend-subtitle";
+      t1.textContent = "Demandes reçues";
+      friendIncoming.appendChild(t1);
+      incoming.forEach(function (r) {
+        var row = friendRow(r.username);
+        var actions = document.createElement("span");
+        actions.className = "friend-row-actions";
+        var accept = friendButton("Accepter", true, function () {
+          respondFriend(r.request_id, true, accept, refuse);
+        });
+        var refuse = friendButton("Refuser", false, function () {
+          respondFriend(r.request_id, false, accept, refuse);
+        });
+        actions.appendChild(accept);
+        actions.appendChild(refuse);
+        row.appendChild(actions);
+        friendIncoming.appendChild(row);
+      });
+    }
+
+    friendOutgoing.hidden = !outgoing.length;
+    if (outgoing.length) {
+      var t2 = document.createElement("p");
+      t2.className = "friend-subtitle";
+      t2.textContent = "Demandes envoyées";
+      friendOutgoing.appendChild(t2);
+      outgoing.forEach(function (r) {
+        var row = friendRow(r.username);
+        row.appendChild(friendState("En attente"));
+        friendOutgoing.appendChild(row);
+      });
+    }
+
+    friendFriends.hidden = !friends.length;
+    if (friends.length) {
+      var t3 = document.createElement("p");
+      t3.className = "friend-subtitle";
+      t3.textContent = "Mes amis";
+      friendFriends.appendChild(t3);
+      friends.forEach(function (f) {
+        var row = friendRow(f.username);
+        var actions = document.createElement("span");
+        actions.className = "friend-row-actions";
+        var rm = friendButton("Retirer", false, function () {
+          removeFriend(f.account_id, f.username, rm);
+        });
+        actions.appendChild(rm);
+        row.appendChild(actions);
+        friendFriends.appendChild(row);
+      });
+    }
+
+    if (!incoming.length && !outgoing.length && !friends.length) {
+      friendFriends.hidden = false;
+      friendFriends.appendChild(friendNote("Aucun ami pour l'instant. Cherche un pseudo ci-dessus pour envoyer une demande."));
+    }
+  }
+
+  function submitFriendSearch(e) {
+    e.preventDefault();
+    if (!state.client || !state.account) {
+      loadFriendsPanel();
+      return;
+    }
+    var q = friendSearchInput.value.trim();
+    if (q.length < 2) {
+      toast("Tape au moins 2 caractères pour chercher un ami.");
+      friendSearchInput.focus();
+      return;
+    }
+    friendSearchResults.hidden = false;
+    friendSearchResults.innerHTML = "";
+    friendSearchResults.appendChild(friendNote("Recherche…"));
+    state.client
+      .rpc("friend_search", { p_token: state.account.token, p_query: q })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        renderFriendSearch(q, data.accounts || []);
+        refreshFriendLists();
+      })
+      .catch(function (err) {
+        console.warn("Recherche d'amis :", err);
+        friendSearchResults.innerHTML = "";
+        friendSearchResults.appendChild(friendNote("Recherche impossible. Vérifie ta connexion."));
+      });
+  }
+
+  function renderFriendSearch(q, accounts) {
+    friendSearchResults.innerHTML = "";
+    friendSearchResults.hidden = false;
+    var title = document.createElement("p");
+    title.className = "friend-subtitle";
+    title.textContent = "Résultats pour « " + q + " »";
+    friendSearchResults.appendChild(title);
+    if (!accounts.length) {
+      friendSearchResults.appendChild(friendNote("Aucun compte trouvé."));
+      return;
+    }
+    accounts.forEach(function (a) {
+      var row = friendRow(a.username);
+      var actions = document.createElement("span");
+      actions.className = "friend-row-actions";
+      if (a.relation === "friend") {
+        actions.appendChild(friendState("Ami ✓"));
+      } else if (a.relation === "pending_out") {
+        actions.appendChild(friendState("Demande envoyée"));
+      } else if (a.relation === "pending_in") {
+        var accept = friendButton("Accepter", true, function () {
+          respondFriend(a.request_id, true, accept, null);
+        });
+        actions.appendChild(accept);
+      } else {
+        var add = friendButton("Ajouter", true, function () {
+          sendFriendRequest(a.username, add);
+        });
+        actions.appendChild(add);
+      }
+      row.appendChild(actions);
+      friendSearchResults.appendChild(row);
+    });
+  }
+
+  function sendFriendRequest(username, button) {
+    if (!state.client || !state.account) {
+      openAccountModal("signup", "Il faut un compte pour ajouter des amis. Crée-le, ou connecte-toi.");
+      return;
+    }
+    if (button.disabled) return;
+    button.disabled = true;
+    state.client
+      .rpc("friend_request", { p_token: state.account.token, p_username: username })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          button.disabled = false;
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        button.textContent = "Demande envoyée";
+        button.disabled = true;
+        button.className = "btn btn-ghost";
+        toast("Demande envoyée à " + username + ".");
+        refreshFriendLists();
+      })
+      .catch(function (err) {
+        button.disabled = false;
+        console.warn("Demande d'ami :", err);
+        toast("Connexion au serveur impossible. Réessaie.");
+      });
+  }
+
+  function respondFriend(requestId, accept, btnAccept, btnRefuse) {
+    if (!state.client || !state.account) return;
+    if (btnAccept) btnAccept.disabled = true;
+    if (btnRefuse) btnRefuse.disabled = true;
+    state.client
+      .rpc("friend_respond", { p_token: state.account.token, p_request_id: requestId, p_accept: accept })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (btnAccept) btnAccept.disabled = false;
+          if (btnRefuse) btnRefuse.disabled = false;
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        toast(accept ? "Ami ajouté !" : "Demande refusée.");
+        refreshFriendLists();
+        var q = friendSearchInput.value.trim();
+        if (q.length >= 2) {
+          state.client
+            .rpc("friend_search", { p_token: state.account.token, p_query: q })
+            .then(
+              function (r2) {
+                if (!r2.error && r2.data && !r2.data.error) renderFriendSearch(q, r2.data.accounts || []);
+              },
+              function () {}
+            );
+        }
+      })
+      .catch(function (err) {
+        if (btnAccept) btnAccept.disabled = false;
+        if (btnRefuse) btnRefuse.disabled = false;
+        console.warn("Réponse demande d'ami :", err);
+        toast("Connexion au serveur impossible. Réessaie.");
+      });
+  }
+
+  function removeFriend(accountId, username, button) {
+    if (!state.client || !state.account) return;
+    if (button) button.disabled = true;
+    state.client
+      .rpc("friend_remove", { p_token: state.account.token, p_account_id: accountId })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (button) button.disabled = false;
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        toast(username + " retiré de tes amis.");
+        refreshFriendLists();
+      })
+      .catch(function (err) {
+        if (button) button.disabled = false;
+        console.warn("Retrait ami :", err);
+        toast("Connexion au serveur impossible. Réessaie.");
+      });
+  }
+
   function startDraw(x, y) {
     if (!ensureCanDraw()) return;
     var c = cellAt(x, y);
@@ -1504,14 +3442,19 @@
     });
 
     zoomInBtn.addEventListener("click", function () {
-      zoomCenter(1.25);
+      if (currentView() === "board") bZoomCenter(1.25);
+      else zoomCenter(1.25);
     });
 
     zoomOutBtn.addEventListener("click", function () {
-      zoomCenter(0.8);
+      if (currentView() === "board") bZoomCenter(0.8);
+      else zoomCenter(0.8);
     });
 
-    resetViewBtn.addEventListener("click", resetView);
+    resetViewBtn.addEventListener("click", function () {
+      if (currentView() === "board") bResetView();
+      else resetView();
+    });
 
     function onAccountButton() {
       if (REMOTE && state.account) {
@@ -1558,12 +3501,55 @@
       chatError.textContent = "";
     });
 
+    if (boardTools) {
+      boardTools.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("[data-board-tool]") : null;
+        if (!btn) return;
+        setBoardTool(btn.getAttribute("data-board-tool"));
+      });
+    }
+    boardForm.addEventListener("submit", submitBoardCompose);
+    boardCancel.addEventListener("click", function () {
+      clearBoardCompose();
+      setBoardTool("move");
+    });
+    boardRotation.addEventListener("input", function () {
+      setBoardRotation(boardRotation.value);
+    });
+    boardRotationRandom.addEventListener("click", function () {
+      setBoardRotation(randomTilt());
+    });
+    boardPhotoFile.addEventListener("change", onBoardPhotoChange);
+    boardAudioFile.addEventListener("change", onBoardAudioChange);
+    boardMicBtn.addEventListener("click", toggleBoardMic);
+    boardAudioPreview.addEventListener("loadedmetadata", function () {
+      var c = state.board.compose;
+      if (c && c.kind === "audio" && isFinite(boardAudioPreview.duration) && boardAudioPreview.duration > 0) {
+        c.duration = Math.round(boardAudioPreview.duration);
+      }
+    });
+    boardViewClose.addEventListener("click", closeBoardView);
+    boardViewDelete.addEventListener("click", deleteBoardViewItem);
+    boardViewAudio.addEventListener("play", function () {
+      var it = state.board.viewItem;
+      if (it) {
+        state.board.playingId = it.id;
+        requestBoardDraw();
+      }
+    });
+    boardViewAudio.addEventListener("pause", clearBoardPlaying);
+    boardViewAudio.addEventListener("ended", clearBoardPlaying);
+    friendSearchForm.addEventListener("submit", submitFriendSearch);
+
     profileClose.addEventListener("click", function () {
       profileModal.hidden = true;
     });
 
     profileLogout.addEventListener("click", function () {
       if (state.chat.room) leaveRoom();
+      stopBoardPoll();
+      closeBoardView();
+      if (!boardModal.hidden) clearBoardCompose();
       if (REMOTE && state.account) {
         if (state.pending.size || state.pendingDeletes.size) flush();
         clearAccount(true);
@@ -1573,52 +3559,78 @@
         refreshAccountButton();
       }
       profileModal.hidden = true;
+      if (currentView() === "board") startBoardPoll();
       toast("Déconnecté.");
     });
 
     window.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (!boardViewModal.hidden) closeBoardView();
+        if (!boardModal.hidden) {
+          clearBoardCompose();
+          setBoardTool("move");
+        }
+        if (!modal.hidden) closeAccountModal();
+        if (!profileModal.hidden) profileModal.hidden = true;
+        return;
+      }
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
-      if (tag === "input" || tag === "textarea") return;
-      if (appEl.getAttribute("data-view") === "chat") return;
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      var view = currentView();
+      if (view === "chat") return;
 
       if (e.code === "Space") {
         e.preventDefault();
         if (!state.spaceDown) {
           state.spaceDown = true;
+          state.board.spaceDown = true;
           canvas.classList.add("is-space");
+          boardCanvas.classList.add("is-space");
         }
         return;
       }
       if (e.key === "+" || e.key === "=") {
-        zoomCenter(1.25);
+        if (view === "board") bZoomCenter(1.25);
+        else zoomCenter(1.25);
       } else if (e.key === "-") {
-        zoomCenter(0.8);
+        if (view === "board") bZoomCenter(0.8);
+        else zoomCenter(0.8);
       } else if (e.key === "0") {
-        resetView();
-      } else if (e.key === "e" || e.key === "E") {
+        if (view === "board") bResetView();
+        else resetView();
+      } else if (view === "board" && (e.key === "c" || e.key === "C")) {
+        setBoardTool("pencil");
+      } else if (view === "board" && (e.key === "m" || e.key === "M")) {
+        setBoardTool("move");
+      } else if (view === "pixel" && (e.key === "e" || e.key === "E")) {
         state.tool = state.tool === "erase" ? "paint" : "erase";
         refreshToolButtons();
-      } else if (e.key === "Escape") {
-        if (!modal.hidden) closeAccountModal();
-        if (!profileModal.hidden) profileModal.hidden = true;
       }
     });
 
     window.addEventListener("keyup", function (e) {
       if (e.code === "Space") {
         state.spaceDown = false;
+        state.board.spaceDown = false;
         canvas.classList.remove("is-space");
+        boardCanvas.classList.remove("is-space");
       }
     });
 
     window.addEventListener("blur", function () {
       state.spaceDown = false;
+      state.board.spaceDown = false;
       canvas.classList.remove("is-space");
+      boardCanvas.classList.remove("is-space");
     });
 
-    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("resize", function () {
+      resizeCanvas();
+      resizeBoard();
+    });
     if (window.ResizeObserver) {
       new ResizeObserver(resizeCanvas).observe(wrap);
+      new ResizeObserver(resizeBoard).observe(boardWrap);
     }
 
     window.addEventListener("online", function () {
@@ -1639,14 +3651,15 @@
 
   /* ---------- Démarrage ---------- */
 
-  function showView(view) {
+    function showView(view) {
     appEl.setAttribute("data-view", view);
     wrap.hidden = view !== "pixel";
     chatView.hidden = view !== "chat";
+    boardView.hidden = view !== "board";
   }
 
   function enterPlatform(name) {
-    if (name !== "pixel" && name !== "chat") return;
+    if (name !== "pixel" && name !== "chat" && name !== "board") return;
     if (name === "chat") {
       if (!REMOTE) {
         toast("La discussion a besoin de la connexion au serveur.");
@@ -1658,13 +3671,26 @@
         return;
       }
     }
+    if (name === "board" && !REMOTE) {
+      toast("Le tableau des souvenirs a besoin de la connexion au serveur.");
+      return;
+    }
     platformMenu.hidden = true;
     showView(name);
     if (name === "pixel") {
       if ((REMOTE && !state.account) || (!state.account && !state.pseudo)) {
         openAccountModal("signup");
       }
+      updateZoomLabel();
       requestDraw();
+      return;
+    }
+    if (name === "board") {
+      setBoardTool("move");
+      resizeBoard();
+      updateBoardZoomLabel();
+      startBoardPoll();
+      requestBoardDraw();
       return;
     }
     applyChatMode();
@@ -1678,15 +3704,22 @@
   function openMenu() {
     if (state.chat.room) leaveRoom();
     stopChatPoll();
+    stopBoardPoll();
+    closeBoardView();
+    if (!boardModal.hidden) clearBoardCompose();
+    setBoardTool("move");
     showView("pixel");
     platformMenu.hidden = false;
     refreshAccountButton();
+    loadFriendsPanel();
+    updateZoomLabel();
     requestDraw();
   }
 
   function init() {
     bindUI();
     refreshAccountButton();
+    loadFriendsPanel();
     resizeCanvas();
     setStatus(REMOTE ? "connecting" : "local");
 

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
-  <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie et discute anonymement dans des salons privés.">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 
@@ -24,6 +24,16 @@
           <span aria-hidden="true">+</span>
         </label>
         <button id="eraser" class="tool-btn" type="button" aria-pressed="false" title="Gomme : efface un pixel">Gomme</button>
+      </div>
+
+      <div id="board-tools" class="board-tools" role="toolbar" aria-label="Outils du tableau des souvenirs">
+        <button class="tool-btn" type="button" data-board-tool="move" aria-pressed="true" title="Ouvrir un souvenir">Curseur</button>
+        <button class="tool-btn" type="button" data-board-tool="pencil" aria-pressed="false" title="Crayon blanc lumineux">Crayon</button>
+        <button class="tool-btn" type="button" data-board-tool="photo" aria-pressed="false" title="Ajouter une photo">Photo</button>
+        <button class="tool-btn" type="button" data-board-tool="postit" aria-pressed="false" title="Coller un post-it">Post-it</button>
+        <button class="tool-btn" type="button" data-board-tool="letter" aria-pressed="false" title="Écrire une lettre à un ami">Lettre</button>
+        <button class="tool-btn" type="button" data-board-tool="audio" aria-pressed="false" title="Ajouter un son">Son</button>
+        <button class="tool-btn" type="button" data-board-tool="mic" aria-pressed="false" title="Enregistrer un vocal avec le micro">Micro</button>
       </div>
 
       <div class="view-tools">
@@ -45,6 +55,17 @@
         <span class="hint-touch">Un doigt : dessiner · Deux doigts : déplacer et zoomer</span>
       </p>
     </main>
+
+    <section id="board-view" hidden>
+      <div id="board-wrap" class="board-wrap">
+        <canvas id="board-canvas" aria-label="Le tableau des souvenirs"></canvas>
+        <div id="board-status" class="status status--local" role="status">Mode local</div>
+        <p class="hint">
+          <span class="hint-mouse">Crayon : dessiner · Photo, Post-it, Lettre, Son, Micro : choisir puis cliquer sur le tableau · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
+          <span class="hint-touch">Choisis un outil puis touche le tableau · Deux doigts : déplacer et zoomer</span>
+        </p>
+      </div>
+    </section>
 
     <section id="chat-view" hidden>
       <div id="chat-join" class="chat-join">
@@ -109,6 +130,25 @@
           <span class="platform-name">Discussion anonyme</span>
           <span class="platform-desc">Crée un salon privé avec un nom et un code, puis discute.</span>
         </button>
+        <button id="platform-board" class="platform-card" type="button" data-platform="board">
+          <span class="platform-icon" aria-hidden="true">◈</span>
+          <span class="platform-name">Le tableau des souvenirs</span>
+          <span class="platform-desc">Un tableau infini : photos, post-its, lettres privées, sons et dessins au crayon lumineux.</span>
+        </button>
+      </div>
+      <div id="menu-friends" class="menu-friends">
+        <p class="menu-friends-title">Amis</p>
+        <p id="friend-auth" class="modal-text">Connecte-toi pour chercher des amis et leur envoyer des demandes.</p>
+        <form id="friend-search-form" class="friend-search" autocomplete="off" hidden>
+          <input id="friend-search-input" type="text" maxlength="24" placeholder="Rechercher un pseudo…" aria-label="Rechercher un ami">
+          <button id="friend-search-btn" class="btn btn-primary" type="submit">Chercher</button>
+        </form>
+        <div id="friend-search-results" class="friend-results" hidden></div>
+        <div id="friend-lists" class="friend-lists" hidden>
+          <div id="friend-incoming" class="friend-group" hidden></div>
+          <div id="friend-outgoing" class="friend-group" hidden></div>
+          <div id="friend-friends" class="friend-group" hidden></div>
+        </div>
       </div>
       <button id="menu-account" class="pseudo-btn menu-account pseudo-btn--empty" type="button">Se connecter</button>
     </div>
@@ -146,10 +186,80 @@
     </div>
   </div>
 
+  <div id="board-modal" class="modal" hidden>
+    <form id="board-form" class="modal-card board-modal-card" autocomplete="off">
+      <h2 id="board-modal-title">Ajouter un souvenir</h2>
+      <p id="board-modal-text" class="modal-text"></p>
+
+      <div id="board-photo-fields" class="board-fields" hidden>
+        <label class="file-drop" for="board-photo-file">
+          <span id="board-photo-label">Choisir une photo</span>
+          <input id="board-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+        </label>
+        <img id="board-photo-preview" class="board-preview" alt="Aperçu de la photo" hidden>
+      </div>
+
+      <div id="board-postit-fields" class="board-fields" hidden>
+        <textarea id="board-postit-text" maxlength="300" rows="4" placeholder="Écris ton souvenir…" aria-label="Texte du post-it"></textarea>
+        <div id="board-postit-colors" class="postit-colors" role="group" aria-label="Couleur du post-it"></div>
+      </div>
+
+      <div id="board-letter-fields" class="board-fields" hidden>
+        <select id="board-letter-to" aria-label="Destinataire de la lettre"></select>
+        <p id="board-letter-nofriends" class="modal-text" hidden>Ajoute d'abord un ami dans le menu d'accueil, puis reviens écrire ta lettre.</p>
+        <textarea id="board-letter-text" maxlength="2000" rows="6" placeholder="Écris ta lettre…" aria-label="Texte de la lettre"></textarea>
+        <p class="modal-text">Seul la personne choisie pourra ouvrir cette lettre.</p>
+      </div>
+
+      <div id="board-audio-fields" class="board-fields" hidden>
+        <div id="board-audio-file-fields">
+          <label class="file-drop" for="board-audio-file">
+            <span id="board-audio-label">Choisir un son</span>
+            <input id="board-audio-file" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/mp4,audio/m4a,audio/x-m4a,audio/aac">
+          </label>
+        </div>
+        <div id="board-mic-fields" class="board-mic" hidden>
+          <button id="board-mic-btn" class="btn" type="button">● Enregistrer</button>
+          <span id="board-mic-state" class="modal-text">Appuie pour t'enregistrer (20 s max).</span>
+        </div>
+        <audio id="board-audio-preview" class="board-audio-preview" controls hidden></audio>
+      </div>
+
+      <div id="board-rotation-field" class="board-rotation">
+        <label for="board-rotation">Inclinaison <span id="board-rotation-label">0°</span></label>
+        <div class="board-rotation-row">
+          <input id="board-rotation" type="range" min="-30" max="30" step="1" value="0">
+          <button id="board-rotation-random" class="btn btn-ghost" type="button">Au hasard</button>
+        </div>
+      </div>
+
+      <p id="board-modal-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="board-cancel" class="btn btn-ghost" type="button">Annuler</button>
+        <button id="board-submit" class="btn btn-primary" type="submit">Ajouter</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="board-view-modal" class="modal" hidden>
+    <div class="modal-card board-modal-card" role="dialog" aria-modal="true" aria-labelledby="board-view-title">
+      <h2 id="board-view-title">Souvenir</h2>
+      <p id="board-view-meta" class="modal-text"></p>
+      <img id="board-view-image" class="board-preview" alt="Photo du souvenir" hidden>
+      <p id="board-view-text" class="board-view-text" hidden></p>
+      <p id="board-view-sound-label" class="modal-text" hidden>Son</p>
+      <audio id="board-view-audio" class="board-audio-preview" controls hidden></audio>
+      <div class="modal-actions">
+        <button id="board-view-delete" class="btn btn-ghost" type="button" hidden>Supprimer</button>
+        <button id="board-view-close" class="btn btn-primary" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=13"></script>
-  <script src="script.js?v=13"></script>
+  <script src="config.js?v=14"></script>
+  <script src="script.js?v=14"></script>
 </body>
 </html>
