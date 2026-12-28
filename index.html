@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie et discute anonymement dans des salons privés.">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 
@@ -84,17 +84,14 @@
 
   <div id="platform-menu" class="platforms">
     <div class="platforms-shapes" aria-hidden="true">
-      <span class="shape shape--green"></span>
-      <span class="shape shape--violet"></span>
-      <span class="shape shape--orange"></span>
-      <span class="shape shape--coral"></span>
-      <span class="shape shape--lemon"></span>
-      <span class="shape shape--blue"></span>
+      <span class="glow glow--1"></span>
+      <span class="glow glow--2"></span>
+      <span class="glow glow--3"></span>
     </div>
     <div class="platforms-card" role="dialog" aria-modal="true" aria-labelledby="platforms-title">
-      <h1 id="platforms-title">Platfull</h1>
-      <p class="platforms-slogan">Le réseau social créé par vous.</p>
-      <p class="modal-text">Choisis une plateforme pour commencer.</p>
+      <p class="platforms-kicker">Platfull</p>
+      <h1 id="platforms-title">Le réseau social<br>créé par vous.</h1>
+      <p class="platforms-sub">Choisis une plateforme pour commencer.</p>
       <div class="platforms-grid">
         <button id="platform-pixel" class="platform-card" type="button" data-platform="pixel">
           <span class="platform-icon" aria-hidden="true">▦</span>
@@ -146,7 +143,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10"></script>
-  <script src="script.js?v=10"></script>
+  <script src="config.js?v=12"></script>
+  <script src="script.js?v=12"></script>
 </body>
 </html>
