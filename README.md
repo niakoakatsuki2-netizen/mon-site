@@ -40,8 +40,10 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 - **Le tableau des souvenirs** : un tableau infini (comme Pixel) pour
   accrocher des souvenirs. Il faut un compte pour ajouter un souvenir.
   Les outils du haut :
-  - « Curseur » : cliquer sur un souvenir pour l'ouvrir (photo en grand,
-    texte du post-it, lecture du son, ouverture d'une lettre).
+  - « Curseur » : cliquer sur un trait de crayon ou sur un souvenir pour
+    l'ouvrir (photo en grand, texte du post-it, lecture du son, ouverture
+    d'une lettre). Une fenêtre s'ouvre avec le bouton « Supprimer » si le
+    souvenir ou le trait est à toi (le trait s'illumine quand on le survole).
   - « Crayon » : dessiner à main levée avec un trait blanc lumineux.
   - « Photo » : envoyer une photo (JPG, PNG, WEBP ou GIF, 8 Mo max). Elle est
     affichée comme un polaroïd.
@@ -116,5 +118,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=14`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=15`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

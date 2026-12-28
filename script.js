@@ -220,6 +220,7 @@
       hoverHit: false,
       gesture: null,
       draft: null,
+      hoverId: "",
       spaceDown: false,
       pollTimer: null,
       pollBusy: false,
@@ -1540,7 +1541,7 @@
     var i;
     for (i = 0; i < state.board.order.length; i++) {
       var st = state.board.items.get(state.board.order[i]);
-      if (st && st.type === "stroke") drawBoardStroke(st.points, st.size, s);
+      if (st && st.type === "stroke") drawBoardStroke(st.points, st.size, s, st.id === state.board.hoverId);
     }
     for (i = 0; i < state.board.order.length; i++) {
       var it = state.board.items.get(state.board.order[i]);
@@ -1551,7 +1552,7 @@
     bctx.restore();
   }
 
-  function drawBoardStroke(points, size, s) {
+  function drawBoardStroke(points, size, s, highlight) {
     if (!points || !points.length) return;
     var lw = Math.max(1, Number(size) || 4);
     bctx.save();
@@ -1566,6 +1567,14 @@
         if (!points[i]) continue;
         bctx.lineTo(points[i][0], points[i][1]);
       }
+    }
+    if (highlight) {
+      bctx.save();
+      bctx.globalAlpha = 0.22;
+      bctx.strokeStyle = "#ffffff";
+      bctx.lineWidth = lw + 12 / Math.max(s, 0.05);
+      bctx.stroke();
+      bctx.restore();
     }
     bctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
     bctx.lineWidth = lw * 2.4;
@@ -1773,10 +1782,31 @@
     return { x: (px - cam.x) / cam.scale, y: (py - cam.y) / cam.scale };
   }
 
+  function strokeHit(it, wx, wy, s) {
+    var pts = it && it.points;
+    if (!pts || !pts.length) return false;
+    var tol = Math.max(1, Number(it.size) || 4) / 2 + 10 / Math.max(s, 0.05);
+    if (pts.length === 1) return Math.hypot(wx - pts[0][0], wy - pts[0][1]) <= tol;
+    for (var i = 1; i < pts.length; i++) {
+      var ax = pts[i - 1][0];
+      var ay = pts[i - 1][1];
+      var bx = pts[i][0];
+      var by = pts[i][1];
+      var dx = bx - ax;
+      var dy = by - ay;
+      var len2 = dx * dx + dy * dy;
+      var t = len2 ? clamp(((wx - ax) * dx + (wy - ay) * dy) / len2, 0, 1) : 0;
+      if (Math.hypot(wx - (ax + t * dx), wy - (ay + t * dy)) <= tol) return true;
+    }
+    return false;
+  }
+
   function boardHit(wx, wy) {
     var order = state.board.order;
-    for (var i = order.length - 1; i >= 0; i--) {
-      var it = state.board.items.get(order[i]);
+    var i;
+    var it;
+    for (i = order.length - 1; i >= 0; i--) {
+      it = state.board.items.get(order[i]);
       if (!it || it.type === "stroke") continue;
       var d = boardDims(it);
       if (!d.w) continue;
@@ -1786,6 +1816,12 @@
       var lx = dx * Math.cos(a) - dy * Math.sin(a);
       var ly = dx * Math.sin(a) + dy * Math.cos(a);
       if (Math.abs(lx) <= d.w / 2 && Math.abs(ly) <= d.h / 2) return it;
+    }
+    var s = state.board.cam.scale;
+    for (i = order.length - 1; i >= 0; i--) {
+      it = state.board.items.get(order[i]);
+      if (!it || it.type !== "stroke") continue;
+      if (strokeHit(it, wx, wy, s)) return it;
     }
     return null;
   }
@@ -1897,6 +1933,7 @@
     if (["move", "pencil", "photo", "postit", "letter", "audio", "mic"].indexOf(tool) === -1) return;
     state.board.tool = tool;
     state.board.hoverHit = false;
+    state.board.hoverId = "";
     if (tool !== "pencil") state.board.draft = null;
     if (state.board.gesture && state.board.gesture.type === "draw") state.board.gesture = null;
     if (boardTools) {
@@ -2082,11 +2119,14 @@
     }
     if (state.board.tool === "move" && e.pointerType !== "touch") {
       var w = bWorld(pt.x, pt.y);
-      var hover = Boolean(boardHit(w.x, w.y));
-      if (hover !== state.board.hoverHit) {
-        state.board.hoverHit = hover;
-        refreshBoardCursor();
-      }
+      var hoverItem = boardHit(w.x, w.y);
+      var hoverId = hoverItem ? hoverItem.id : "";
+      var prevId = state.board.hoverId || "";
+      var prevHit = state.board.hoverHit;
+      state.board.hoverId = hoverId;
+      state.board.hoverHit = Boolean(hoverItem);
+      if (hoverId !== prevId) requestBoardDraw();
+      if (state.board.hoverHit !== prevHit) refreshBoardCursor();
     }
   });
 
@@ -2110,9 +2150,11 @@
 
   boardCanvas.addEventListener("pointerleave", function () {
     state.board.pointerInside = false;
-    if (state.board.hoverHit) {
+    if (state.board.hoverHit || state.board.hoverId) {
       state.board.hoverHit = false;
+      state.board.hoverId = "";
       refreshBoardCursor();
+      requestBoardDraw();
     }
   });
 
@@ -2693,6 +2735,23 @@
 
   function openBoardItem(item) {
     var me = state.account;
+
+    if (item.type === "stroke") {
+      var canDeleteStroke = Boolean(me && (item.is_owner || isAdmin()));
+      showBoardView({
+        item: item,
+        title: "Dessin de " + (item.owner_name || ""),
+        meta:
+          "Dessiné le " +
+          longDate(item.created_at) +
+          (canDeleteStroke
+            ? ". Clique sur « Supprimer » pour l'effacer."
+            : me
+              ? ". Seul son auteur peut l'effacer."
+              : ". Connecte-toi et crée ton compte pour effacer tes dessins.")
+      });
+      return;
+    }
 
     if (item.type === "letter") {
       if (me && item.is_recipient) {
