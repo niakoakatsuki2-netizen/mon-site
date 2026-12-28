@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
       </div>
 
       <button id="pseudo-btn" class="pseudo-btn pseudo-btn--empty" type="button">Se connecter</button>
+      <button id="side-toggle" class="tool-btn side-toggle" type="button" title="Ouvrir le menu latéral" aria-controls="side-panel" aria-expanded="false">Menu</button>
     </header>
 
     <main id="canvas-wrap">
@@ -68,41 +69,39 @@
     </section>
 
     <section id="html-view" hidden>
-      <div id="html-list" class="html-list">
-        <div class="html-inner">
-          <form id="html-form" class="modal-card html-upload" autocomplete="off">
-            <h2>Publier une page HTML</h2>
-            <p class="modal-text">Choisis un fichier .html (300 Ko max). La page s'affiche dans un cadre isolé, avec la barre du site pour quitter quand tu veux.</p>
-            <label class="file-drop" for="html-file">
-              <span id="html-file-label">Choisir un fichier .html</span>
-              <input id="html-file" type="file" accept=".html,.htm,text/html">
-            </label>
-            <p id="html-error" class="form-error" role="alert" hidden></p>
-            <div class="modal-actions">
-              <button id="html-submit" class="btn btn-primary" type="submit">Publier la page</button>
-            </div>
-          </form>
-          <div class="html-pages">
-            <div class="html-pages-head">
-              <p class="html-pages-title">Pages publiées</p>
-              <button id="html-refresh" class="tool-btn" type="button">Actualiser</button>
-            </div>
-            <div id="html-pages-list" class="html-pages-list"></div>
-            <p id="html-empty" class="modal-text" hidden>Aucune page pour l'instant. Publie la première !</p>
-          </div>
-        </div>
-      </div>
-      <div id="html-viewer" class="html-viewer" hidden>
+      <div id="html-viewer" class="html-viewer">
         <div class="html-viewer-head">
           <div class="html-viewer-info">
-            <h2 id="html-viewer-title">Page</h2>
+            <div class="html-viewer-title-row">
+              <img id="html-viewer-logo" class="exp-logo exp-logo--sm" alt="" hidden>
+              <h2 id="html-viewer-title">Expérience</h2>
+            </div>
             <p id="html-viewer-meta" class="modal-text"></p>
           </div>
-          <button id="html-quit" class="btn btn-primary" type="button">Quitter la page</button>
+          <button id="html-quit" class="btn btn-primary" type="button">Quitter l'expérience</button>
         </div>
         <div class="html-stage">
-          <iframe id="html-frame" class="html-frame" title="Page HTML" sandbox="allow-scripts allow-modals allow-popups"></iframe>
+          <iframe id="html-frame" class="html-frame" title="Expérience HTML" sandbox="allow-scripts allow-modals allow-popups"></iframe>
         </div>
+      </div>
+    </section>
+
+    <section id="creativity-view" hidden>
+      <div class="creativity-inner">
+        <div class="creativity-head">
+          <div>
+            <p class="creativity-kicker">Platfull</p>
+            <h2>Panneau de créativité</h2>
+            <p class="modal-text">Toutes tes expériences HTML, et celles des autres, au même endroit.</p>
+          </div>
+          <button id="exp-new" class="btn btn-primary" type="button">+ Poster une nouvelle expérience</button>
+        </div>
+        <div class="creativity-bar">
+          <p id="creativity-count" class="creativity-count"></p>
+          <button id="creativity-refresh" class="tool-btn" type="button">Actualiser</button>
+        </div>
+        <div id="creativity-grid" class="creativity-grid"></div>
+        <p id="creativity-empty" class="modal-text" hidden>Aucune expérience pour l'instant. Poste la première !</p>
       </div>
     </section>
 
@@ -158,6 +157,11 @@
       <p class="platforms-kicker">Platfull</p>
       <h1 id="platforms-title">Le réseau social<br>créé par vous.</h1>
       <p class="platforms-sub">Choisis une plateforme pour commencer.</p>
+      <form id="home-search-form" class="home-search" autocomplete="off">
+        <input id="home-search-input" type="text" maxlength="60" placeholder="Rechercher une expérience…" aria-label="Rechercher une expérience">
+        <button id="home-search-btn" class="btn btn-primary" type="submit">Rechercher</button>
+      </form>
+      <div id="home-search-results" class="home-search-results" hidden></div>
       <div class="platforms-grid">
         <button id="platform-pixel" class="platform-card" type="button" data-platform="pixel">
           <span class="platform-icon" aria-hidden="true">▦</span>
@@ -174,12 +178,15 @@
           <span class="platform-name">Le tableau des souvenirs</span>
           <span class="platform-desc">Un tableau infini : photos, post-its, lettres privées, sons et dessins au crayon lumineux.</span>
         </button>
-        <button id="platform-html" class="platform-card" type="button" data-platform="html">
-          <span class="platform-icon" aria-hidden="true">&lt;/&gt;</span>
-          <span class="platform-name">Pages HTML</span>
-          <span class="platform-desc">Envoie un fichier .html et affiche-le dans un cadre, avec la barre du site pour quitter quand tu veux.</span>
-        </button>
       </div>
+      <button id="open-creativity" class="creativity-cta" type="button">
+        <span class="creativity-cta-icon" aria-hidden="true">✦</span>
+        <span class="creativity-cta-text">
+          <span class="creativity-cta-name">Panneau de créativité</span>
+          <span class="creativity-cta-desc">Tes expériences HTML : ouvre-les, ou poste une nouvelle expérience.</span>
+        </span>
+        <span class="creativity-cta-go" aria-hidden="true">Ouvrir →</span>
+      </button>
       <div id="menu-friends" class="menu-friends">
         <p class="menu-friends-title">Amis</p>
         <p id="friend-auth" class="modal-text">Connecte-toi pour chercher des amis et leur envoyer des demandes.</p>
@@ -300,10 +307,54 @@
     </div>
   </div>
 
+  <div id="exp-modal" class="modal" hidden>
+    <form id="exp-form" class="modal-card board-modal-card" autocomplete="off">
+      <h2 id="exp-modal-title">Poster une nouvelle expérience</h2>
+      <p class="modal-text">Choisis un nom, un logo (facultatif) et ton fichier .html (300 Ko max). L'expérience s'ouvrira dans un cadre isolé.</p>
+      <input id="exp-name" type="text" maxlength="60" required placeholder="Nom de l'expérience" aria-label="Nom de l'expérience">
+      <div class="exp-logo-row">
+        <img id="exp-logo-preview" class="exp-logo" alt="Aperçu du logo" hidden>
+        <label class="file-drop exp-logo-drop" for="exp-logo-file">
+          <span id="exp-logo-label">Choisir un logo (facultatif)</span>
+          <input id="exp-logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+        </label>
+      </div>
+      <label class="file-drop" for="exp-html-file">
+        <span id="exp-html-label">Choisir un fichier .html</span>
+        <input id="exp-html-file" type="file" accept=".html,.htm,text/html">
+      </label>
+      <p id="exp-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="exp-cancel" class="btn btn-ghost" type="button">Annuler</button>
+        <button id="exp-submit" class="btn btn-primary" type="submit">Poster l'expérience</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="side-overlay" class="side-overlay" hidden></div>
+  <aside id="side-panel" class="side-panel" aria-label="Menu latéral" aria-hidden="true">
+    <div class="side-head">
+      <span class="brand"><span class="brand-dot" aria-hidden="true"></span><span class="brand-name">Platfull</span></span>
+      <button id="side-close" class="tool-btn" type="button" aria-label="Fermer le menu">Fermer</button>
+    </div>
+    <div class="side-body">
+      <p class="side-title">Créer</p>
+      <button id="side-creativity" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">✦</span> Panneau de créativité</button>
+      <p class="side-title">Plateformes</p>
+      <button class="side-item" type="button" data-side-platform="pixel"><span class="side-item-icon" aria-hidden="true">▦</span> Pixel</button>
+      <button class="side-item" type="button" data-side-platform="chat"><span class="side-item-icon" aria-hidden="true">💬</span> Discussion anonyme</button>
+      <button class="side-item" type="button" data-side-platform="board"><span class="side-item-icon" aria-hidden="true">◈</span> Le tableau des souvenirs</button>
+      <p class="side-title">Compte</p>
+      <button id="side-account" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">●</span> <span id="side-account-label">Se connecter</span></button>
+      <button id="side-friends" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">＋</span> Amis</button>
+    </div>
+    <p class="side-foot">Le réseau social créé par vous.</p>
+  </aside>
+
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=17"></script>
-  <script src="script.js?v=17"></script>
+  <script src="config.js?v=18"></script>
+  <script src="script.js?v=18"></script>
 </body>
 </html>

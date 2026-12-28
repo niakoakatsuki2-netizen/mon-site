@@ -177,20 +177,40 @@
   var friendOutgoing = $("#friend-outgoing");
   var friendFriends = $("#friend-friends");
   var htmlView = $("#html-view");
-  var htmlList = $("#html-list");
-  var htmlForm = $("#html-form");
-  var htmlFile = $("#html-file");
-  var htmlFileLabel = $("#html-file-label");
-  var htmlError = $("#html-error");
-  var htmlSubmit = $("#html-submit");
-  var htmlPagesList = $("#html-pages-list");
-  var htmlRefresh = $("#html-refresh");
-  var htmlEmpty = $("#html-empty");
-  var htmlViewer = $("#html-viewer");
+  var htmlViewerLogo = $("#html-viewer-logo");
   var htmlViewerTitle = $("#html-viewer-title");
   var htmlViewerMeta = $("#html-viewer-meta");
   var htmlQuit = $("#html-quit");
   var htmlFrame = $("#html-frame");
+  var creativityView = $("#creativity-view");
+  var creativityGrid = $("#creativity-grid");
+  var creativityEmpty = $("#creativity-empty");
+  var creativityCount = $("#creativity-count");
+  var creativityRefresh = $("#creativity-refresh");
+  var expNewBtn = $("#exp-new");
+  var expModal = $("#exp-modal");
+  var expForm = $("#exp-form");
+  var expName = $("#exp-name");
+  var expLogoFile = $("#exp-logo-file");
+  var expLogoLabel = $("#exp-logo-label");
+  var expLogoPreview = $("#exp-logo-preview");
+  var expHtmlFile = $("#exp-html-file");
+  var expHtmlLabel = $("#exp-html-label");
+  var expError = $("#exp-error");
+  var expCancel = $("#exp-cancel");
+  var expSubmit = $("#exp-submit");
+  var homeSearchForm = $("#home-search-form");
+  var homeSearchInput = $("#home-search-input");
+  var homeSearchResults = $("#home-search-results");
+  var openCreativityBtn = $("#open-creativity");
+  var sideToggle = $("#side-toggle");
+  var sidePanel = $("#side-panel");
+  var sideOverlay = $("#side-overlay");
+  var sideClose = $("#side-close");
+  var sideCreativity = $("#side-creativity");
+  var sideAccount = $("#side-account");
+  var sideAccountLabel = $("#side-account-label");
+  var sideFriends = $("#side-friends");
 
   var state = {
     pixels: new Map(),
@@ -246,9 +266,16 @@
     },
     html: {
       pages: [],
-      file: null,
-      current: null
+      pagesLoaded: false,
+      current: null,
+      backTo: "menu"
     },
+    exp: {
+      logoData: "",
+      htmlFile: null
+    },
+    sideOpen: false,
+    homeSearchTimer: null,
     status: REMOTE ? "connecting" : "local"
   };
 
@@ -452,6 +479,7 @@
         btn.title = "Créer un compte ou se connecter";
       }
     });
+    refreshSideAccount();
   }
 
   /* ---------- Enregistrement des pixels ---------- */
@@ -858,6 +886,7 @@
     profileModal.hidden = true;
     refreshAccountButton();
     loadFriendsPanel();
+    if (REMOTE && state.client) loadExperiences();
     toast("Bienvenue " + state.account.username + " !");
     requestDraw();
     if (next) enterPlatform(next);
@@ -873,6 +902,7 @@
     storageRemove(STORAGE_SESSION);
     refreshAccountButton();
     loadFriendsPanel();
+    if (REMOTE && state.client) loadExperiences();
     requestDraw();
   }
 
@@ -2921,48 +2951,211 @@
       });
   }
 
-  /* ---------- Pages HTML ---------- */
+  /* ---------- Panneau de créativité (expériences HTML) ---------- */
 
-  function showHtmlError(message) {
-    htmlError.textContent = message;
-    htmlError.hidden = false;
+  function normalizeText(s) {
+    var t = String(s || "").toLowerCase();
+    try {
+      t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    } catch (err) {
+      /* ignore */
+    }
+    return t;
   }
 
-  function htmlErrorReset() {
-    htmlError.hidden = true;
-    htmlError.textContent = "";
+  function showExpError(message) {
+    expError.textContent = message;
+    expError.hidden = false;
   }
 
-  function resetHtmlFile() {
-    state.html.file = null;
-    htmlFile.value = "";
-    htmlFileLabel.textContent = "Choisir un fichier .html";
+  function expErrorReset() {
+    expError.hidden = true;
+    expError.textContent = "";
   }
 
-  function onHtmlFileChange() {
-    var file = htmlFile.files && htmlFile.files[0];
+  function resetExpForm() {
+    state.exp.logoData = "";
+    state.exp.htmlFile = null;
+    expName.value = "";
+    expLogoFile.value = "";
+    expHtmlFile.value = "";
+    expLogoLabel.textContent = "Choisir un logo (facultatif)";
+    expHtmlLabel.textContent = "Choisir un fichier .html";
+    expLogoPreview.hidden = true;
+    expLogoPreview.removeAttribute("src");
+  }
+
+  function openExpModal() {
+    resetExpForm();
+    expErrorReset();
+    expSubmit.disabled = false;
+    expModal.hidden = false;
+    setTimeout(function () {
+      expName.focus();
+    }, 40);
+  }
+
+  function closeExpModal() {
+    expModal.hidden = true;
+    resetExpForm();
+    expErrorReset();
+  }
+
+  function onExpLogoChange() {
+    var file = expLogoFile.files && expLogoFile.files[0];
     if (!file) return;
-    state.html.file = null;
-    htmlErrorReset();
+    expErrorReset();
+    if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type || "")) {
+      showExpError("Le logo doit être une image PNG, JPG, WEBP ou GIF.");
+      expLogoFile.value = "";
+      return;
+    }
+    if (file.size > 200 * 1024) {
+      showExpError("Le logo doit faire 200 Ko au plus.");
+      expLogoFile.value = "";
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data = String(reader.result || "");
+      if (data.indexOf("data:image/") !== 0) {
+        showExpError("Le logo doit être une image PNG, JPG, WEBP ou GIF.");
+        expLogoFile.value = "";
+        return;
+      }
+      state.exp.logoData = data;
+      expLogoLabel.textContent = file.name + " (logo choisi)";
+      expLogoPreview.src = data;
+      expLogoPreview.hidden = false;
+    };
+    reader.onerror = function () {
+      showExpError("Impossible de lire le logo.");
+      expLogoFile.value = "";
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function onExpHtmlChange() {
+    var file = expHtmlFile.files && expHtmlFile.files[0];
+    if (!file) return;
+    state.exp.htmlFile = null;
+    expErrorReset();
     var name = String(file.name || "");
     if (!/\.html?$/i.test(name) && file.type !== "text/html") {
-      showHtmlError("Choisis un fichier .html ou .htm.");
-      resetHtmlFile();
+      showExpError("Choisis un fichier .html ou .htm.");
+      expHtmlFile.value = "";
+      expHtmlLabel.textContent = "Choisir un fichier .html";
       return;
     }
     if (file.size > 300 * 1024) {
-      showHtmlError("Le fichier doit faire 300 Ko au plus.");
-      resetHtmlFile();
+      showExpError("Le fichier doit faire 300 Ko au plus.");
+      expHtmlFile.value = "";
+      expHtmlLabel.textContent = "Choisir un fichier .html";
       return;
     }
-    state.html.file = file;
-    htmlFileLabel.textContent = name;
+    state.exp.htmlFile = file;
+    expHtmlLabel.textContent = name;
   }
 
-  function loadHtmlPages() {
+  function submitExp(e) {
+    e.preventDefault();
+    expErrorReset();
+    if (!REMOTE) {
+      showExpError("Le panneau de créativité a besoin de la connexion au serveur. Réessaie plus tard.");
+      return;
+    }
+    if (!ensureAccount("Il faut un compte pour poster une expérience. Crée-le, ou connecte-toi.")) return;
+    if (expSubmit.disabled) return;
+    if (!state.client || !state.account) {
+      showExpError("Connexion au serveur impossible. Réessaie.");
+      return;
+    }
+    var name = expName.value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+    if (!name) {
+      showExpError("Donne un nom à ton expérience.");
+      expName.focus();
+      return;
+    }
+    if (name.length > 60) {
+      showExpError("Le nom doit faire 60 caractères au plus.");
+      expName.focus();
+      return;
+    }
+    var file = state.exp.htmlFile;
+    if (!file) {
+      showExpError("Choisis un fichier .html.");
+      return;
+    }
+    var token = state.account.token;
+    var logo = state.exp.logoData || null;
+    expSubmit.disabled = true;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var code = String(reader.result || "");
+      if (!code.trim()) {
+        expSubmit.disabled = false;
+        showExpError("Ce fichier est vide.");
+        return;
+      }
+      if (code.length > 300000) {
+        expSubmit.disabled = false;
+        showExpError("Le fichier doit faire 300 Ko au plus.");
+        return;
+      }
+      state.client
+        .rpc("html_add", { p_token: token, p_title: name, p_code: code, p_logo: logo })
+        .then(function (res) {
+          expSubmit.disabled = false;
+          if (res.error) throw res.error;
+          var data = res.data || {};
+          if (data.error) {
+            if (/^Session/.test(data.error)) {
+              lostSession(data.error);
+              return;
+            }
+            showExpError(data.error);
+            return;
+          }
+          closeExpModal();
+          toast("Expérience postée : " + name);
+          loadExperiences();
+        })
+        .catch(function (err) {
+          expSubmit.disabled = false;
+          console.warn("Expérience :", err);
+          showExpError("Envoi impossible. Vérifie ta connexion et réessaie.");
+        });
+    };
+    reader.onerror = function () {
+      expSubmit.disabled = false;
+      showExpError("Impossible de lire ce fichier.");
+    };
+    reader.readAsText(file);
+  }
+
+  function appendExpLogo(container, page, extraClass) {
+    var cls = "exp-logo" + (extraClass ? " " + extraClass : "");
+    if (page.logo) {
+      var img = document.createElement("img");
+      img.className = cls;
+      img.alt = "";
+      img.src = page.logo;
+      container.appendChild(img);
+      return;
+    }
+    var span = document.createElement("span");
+    span.className = cls + " exp-logo--fallback";
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = String(page.title || "?").trim().charAt(0).toUpperCase() || "?";
+    container.appendChild(span);
+  }
+
+  function loadExperiences(done) {
     if (!state.client) {
-      htmlPagesList.innerHTML = "";
-      htmlEmpty.hidden = false;
+      state.html.pages = [];
+      state.html.pagesLoaded = true;
+      renderCreativity();
+      if (done) done();
       return;
     }
     var token = state.account ? state.account.token : "";
@@ -2972,40 +3165,60 @@
         if (res.error) throw res.error;
         var data = res.data || {};
         state.html.pages = data.pages || [];
-        renderHtmlPages();
+        state.html.pagesLoaded = true;
+        renderCreativity();
+        if (done) done();
       })
       .catch(function (err) {
-        console.warn("Pages HTML :", err);
-        toast("Impossible de charger les pages. Vérifie ta connexion.");
+        console.warn("Expériences :", err);
+        state.html.pagesLoaded = true;
+        renderCreativity();
+        if (done) done();
       });
   }
 
-  function renderHtmlPages() {
-    htmlPagesList.innerHTML = "";
-    var pages = state.html.pages || [];
-    htmlEmpty.hidden = Boolean(pages.length);
+  function renderCreativity() {
+    if (!creativityGrid) return;
+    creativityGrid.innerHTML = "";
+    var pages = (state.html.pages || []).slice();
+    pages.sort(function (a, b) {
+      var ao = a.is_owner ? 0 : 1;
+      var bo = b.is_owner ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return String(b.created_at).localeCompare(String(a.created_at));
+    });
+    if (creativityEmpty) creativityEmpty.hidden = Boolean(pages.length);
+    if (creativityCount) {
+      creativityCount.textContent = pages.length
+        ? pages.length + (pages.length > 1 ? " expériences publiées" : " expérience publiée")
+        : "";
+    }
     pages.forEach(function (p) {
-      var row = document.createElement("div");
-      row.className = "html-page-item";
+      var card = document.createElement("article");
+      card.className = "exp-card";
+      var top = document.createElement("div");
+      top.className = "exp-card-top";
+      appendExpLogo(top, p, "");
       var info = document.createElement("div");
-      info.className = "html-page-info";
-      var name = document.createElement("span");
-      name.className = "html-page-name";
-      name.textContent = p.title || "Page sans titre";
-      var meta = document.createElement("span");
-      meta.className = "html-page-meta";
-      meta.textContent = "par " + (p.owner_name || "?") + " · " + longDate(p.created_at);
+      info.className = "exp-card-info";
+      var name = document.createElement("div");
+      name.className = "exp-card-name";
+      name.textContent = p.title || "Sans titre";
+      var meta = document.createElement("div");
+      meta.className = "exp-card-meta";
+      meta.textContent = (p.is_owner ? "Toi" : "par " + (p.owner_name || "?")) + " · " + longDate(p.created_at);
       info.appendChild(name);
       info.appendChild(meta);
-      row.appendChild(info);
+      top.appendChild(info);
+      card.appendChild(top);
       var actions = document.createElement("div");
-      actions.className = "html-page-actions";
+      actions.className = "exp-card-actions";
       var open = document.createElement("button");
       open.type = "button";
       open.className = "btn btn-primary";
       open.textContent = "Ouvrir";
       open.addEventListener("click", function () {
-        openHtmlPage(p);
+        openHtmlPage(p, "creativity");
       });
       actions.appendChild(open);
       if (p.is_owner || isAdmin()) {
@@ -3014,93 +3227,88 @@
         del.className = "btn btn-ghost";
         del.textContent = "Supprimer";
         del.addEventListener("click", function () {
-          deleteHtmlPage(p, del);
+          deleteHtmlPage(p, "creativity", del);
         });
         actions.appendChild(del);
       }
-      row.appendChild(actions);
-      htmlPagesList.appendChild(row);
+      card.appendChild(actions);
+      creativityGrid.appendChild(card);
     });
   }
 
-  function submitHtmlPage(e) {
-    e.preventDefault();
-    htmlErrorReset();
-    if (!REMOTE) {
-      showHtmlError("Les pages HTML ont besoin de la connexion au serveur. Réessaie plus tard.");
+  function renderHomeSearch() {
+    var raw = homeSearchInput.value.trim();
+    var q = normalizeText(raw);
+    if (!q) {
+      homeSearchResults.hidden = true;
+      homeSearchResults.innerHTML = "";
       return;
     }
-    if (!ensureAccount("Il faut un compte pour publier une page HTML. Crée-le, ou connecte-toi.")) return;
-    if (htmlSubmit.disabled) return;
-    if (!state.client || !state.account) {
-      showHtmlError("Connexion au serveur impossible. Réessaie.");
-      return;
-    }
-    if (!state.html.file) {
-      showHtmlError("Choisis un fichier .html.");
-      return;
-    }
-    var file = state.html.file;
-    var token = state.account.token;
-    htmlSubmit.disabled = true;
-    var reader = new FileReader();
-    reader.onload = function () {
-      var code = String(reader.result || "");
-      if (!code.trim()) {
-        htmlSubmit.disabled = false;
-        showHtmlError("Ce fichier est vide.");
-        return;
-      }
-      if (code.length > 300000) {
-        htmlSubmit.disabled = false;
-        showHtmlError("Le fichier doit faire 300 Ko au plus.");
-        return;
-      }
-      var title = String(file.name || "Page")
-        .replace(/\.html?$/i, "")
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
-        .trim()
-        .slice(0, 60);
-      if (!title) title = "Page sans titre";
-      state.client
-        .rpc("html_add", { p_token: token, p_title: title, p_code: code })
-        .then(function (res) {
-          htmlSubmit.disabled = false;
-          if (res.error) throw res.error;
-          var data = res.data || {};
-          if (data.error) {
-            if (/^Session/.test(data.error)) {
-              lostSession(data.error);
-              return;
-            }
-            showHtmlError(data.error);
-            return;
-          }
-          resetHtmlFile();
-          toast("Page publiée : " + title);
-          loadHtmlPages();
-        })
-        .catch(function (err) {
-          htmlSubmit.disabled = false;
-          console.warn("Page HTML :", err);
-          showHtmlError("Envoi impossible. Vérifie ta connexion et réessaie.");
-        });
-    };
-    reader.onerror = function () {
-      htmlSubmit.disabled = false;
-      showHtmlError("Impossible de lire ce fichier.");
-    };
-    reader.readAsText(file);
+    var pages = state.html.pages || [];
+    var hits = pages
+      .filter(function (p) {
+        return normalizeText(p.title).indexOf(q) !== -1 || normalizeText(p.owner_name).indexOf(q) !== -1;
+      })
+      .slice(0, 8);
+    homeSearchResults.hidden = false;
+    homeSearchResults.innerHTML = "";
+    var title = document.createElement("p");
+    title.className = "friend-subtitle";
+    title.textContent = hits.length ? "Expériences trouvées" : "Aucune expérience trouvée pour « " + raw + " »";
+    homeSearchResults.appendChild(title);
+    hits.forEach(function (p) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "exp-result";
+      appendExpLogo(btn, p, "exp-logo--sm");
+      var info = document.createElement("span");
+      info.className = "exp-result-info";
+      var nm = document.createElement("span");
+      nm.className = "exp-result-name";
+      nm.textContent = p.title || "Sans titre";
+      var mt = document.createElement("span");
+      mt.className = "exp-result-meta";
+      mt.textContent = "par " + (p.owner_name || "?") + " · Ouvrir";
+      info.appendChild(nm);
+      info.appendChild(mt);
+      btn.appendChild(info);
+      btn.addEventListener("click", function () {
+        openHtmlPage(p, "menu");
+      });
+      homeSearchResults.appendChild(btn);
+    });
   }
 
-  function openHtmlPage(page) {
+  function runHomeSearch(force) {
+    if (!homeSearchInput.value.trim()) {
+      homeSearchResults.hidden = true;
+      homeSearchResults.innerHTML = "";
+      return;
+    }
+    if (!REMOTE || !state.client) {
+      if (force) toast("La recherche a besoin de la connexion au serveur.");
+      return;
+    }
+    if (!state.html.pagesLoaded || force) loadExperiences(renderHomeSearch);
+    else renderHomeSearch();
+  }
+
+    function openHtmlPage(page, backTo) {
     if (!state.client) {
       toast("Connexion au serveur impossible. Réessaie.");
       return;
     }
+    state.html.backTo = backTo === "creativity" ? "creativity" : "menu";
     var token = state.account ? state.account.token : "";
-    htmlViewerTitle.textContent = page.title || "Page";
+    htmlViewerTitle.textContent = page.title || "Expérience";
     htmlViewerMeta.textContent = "par " + (page.owner_name || "?") + " · " + longDate(page.created_at);
+    if (page.logo) {
+      htmlViewerLogo.src = page.logo;
+      htmlViewerLogo.hidden = false;
+    } else {
+      htmlViewerLogo.hidden = true;
+      htmlViewerLogo.removeAttribute("src");
+    }
     state.client
       .rpc("html_get", { p_token: token, p_id: page.id })
       .then(function (res) {
@@ -3108,31 +3316,43 @@
         var data = res.data || {};
         if (data.error) {
           toast(data.error);
-          loadHtmlPages();
+          loadExperiences();
           return;
         }
         var code = data.page && typeof data.page.code === "string" ? data.page.code : "";
         state.html.current = page;
         htmlFrame.srcdoc = code;
-        htmlList.hidden = true;
-        htmlViewer.hidden = false;
+        platformMenu.hidden = true;
+        closeSidePanel();
+        showView("html");
       })
       .catch(function (err) {
-        console.warn("Ouverture page :", err);
-        toast("Impossible d'ouvrir la page. Vérifie ta connexion.");
+        console.warn("Ouverture expérience :", err);
+        toast("Impossible d'ouvrir l'expérience. Vérifie ta connexion.");
       });
   }
 
-  function closeHtmlPage() {
-    if (!htmlViewer) return;
+  function clearHtmlFrame() {
     state.html.current = null;
-    htmlFrame.removeAttribute("srcdoc");
-    htmlFrame.src = "about:blank";
-    htmlViewer.hidden = true;
-    htmlList.hidden = false;
+    if (htmlFrame) {
+      htmlFrame.removeAttribute("srcdoc");
+      htmlFrame.src = "about:blank";
+    }
   }
 
-  function deleteHtmlPage(page, button) {
+  function closeHtmlPage() {
+    clearHtmlFrame();
+    if (currentView() !== "html") return;
+    if (state.html.backTo === "creativity") {
+      platformMenu.hidden = true;
+      showView("creativity");
+      loadExperiences();
+      return;
+    }
+    openMenu();
+  }
+
+  function deleteHtmlPage(page, from, button) {
     if (!state.client || !state.account) return;
     if (button.disabled) return;
     button.disabled = true;
@@ -3150,15 +3370,45 @@
           toast(data.error);
           return;
         }
-        toast("Page supprimée.");
-        if (state.html.current && state.html.current.id === page.id) closeHtmlPage();
-        loadHtmlPages();
+        toast("Expérience supprimée.");
+        if (state.html.current && state.html.current.id === page.id) {
+          clearHtmlFrame();
+          if (currentView() === "html") closeHtmlPage();
+        }
+        loadExperiences();
       })
       .catch(function (err) {
         button.disabled = false;
-        console.warn("Suppression page :", err);
+        console.warn("Suppression expérience :", err);
         toast("Suppression impossible. Vérifie ta connexion.");
       });
+  }
+
+  /* ---------- Menu latéral (panneau de droite déroulant) ---------- */
+
+  function refreshSideAccount() {
+    if (!sideAccountLabel) return;
+    var name = REMOTE ? (state.account ? state.account.username : "") : state.pseudo;
+    sideAccountLabel.textContent = name ? name + (isAdmin() ? " · Admin" : "") : "Se connecter";
+  }
+
+  function openSidePanel() {
+    if (!sidePanel || state.sideOpen) return;
+    state.sideOpen = true;
+    refreshSideAccount();
+    sidePanel.classList.add("is-open");
+    sidePanel.setAttribute("aria-hidden", "false");
+    sideOverlay.hidden = false;
+    sideToggle.setAttribute("aria-expanded", "true");
+  }
+
+  function closeSidePanel() {
+    if (!sidePanel || !state.sideOpen) return;
+    state.sideOpen = false;
+    sidePanel.classList.remove("is-open");
+    sidePanel.setAttribute("aria-hidden", "true");
+    sideOverlay.hidden = true;
+    sideToggle.setAttribute("aria-expanded", "false");
   }
 
   /* ---------- Amis (menu d'accueil) ---------- */
@@ -3860,10 +4110,71 @@
     boardViewAudio.addEventListener("ended", clearBoardPlaying);
     friendSearchForm.addEventListener("submit", submitFriendSearch);
 
-    htmlForm.addEventListener("submit", submitHtmlPage);
-    htmlFile.addEventListener("change", onHtmlFileChange);
-    htmlRefresh.addEventListener("click", loadHtmlPages);
     htmlQuit.addEventListener("click", closeHtmlPage);
+    expForm.addEventListener("submit", submitExp);
+    expName.addEventListener("input", expErrorReset);
+    expLogoFile.addEventListener("change", onExpLogoChange);
+    expHtmlFile.addEventListener("change", onExpHtmlChange);
+    expCancel.addEventListener("click", closeExpModal);
+    expNewBtn.addEventListener("click", function () {
+      if (!ensureAccount("Il faut un compte pour poster une expérience. Crée-le, ou connecte-toi.")) return;
+      openExpModal();
+    });
+    creativityRefresh.addEventListener("click", function () {
+      loadExperiences();
+    });
+    openCreativityBtn.addEventListener("click", function () {
+      enterPlatform("creativity");
+    });
+    homeSearchForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      runHomeSearch(true);
+    });
+    homeSearchInput.addEventListener("input", function () {
+      if (state.homeSearchTimer) clearTimeout(state.homeSearchTimer);
+      state.homeSearchTimer = setTimeout(function () {
+        runHomeSearch(false);
+      }, 160);
+    });
+
+    sideToggle.addEventListener("click", function () {
+      if (state.sideOpen) closeSidePanel();
+      else openSidePanel();
+    });
+    sideOverlay.addEventListener("click", closeSidePanel);
+    sideClose.addEventListener("click", closeSidePanel);
+    sidePanel.addEventListener("click", function (e) {
+      var item = e.target && e.target.closest ? e.target.closest("[data-side-platform]") : null;
+      if (!item) return;
+      closeSidePanel();
+      if (state.chat.room) leaveRoom();
+      stopBoardPoll();
+      clearHtmlFrame();
+      if (!boardModal.hidden) clearBoardCompose();
+      enterPlatform(item.getAttribute("data-side-platform"));
+    });
+    sideCreativity.addEventListener("click", function () {
+      closeSidePanel();
+      if (state.chat.room) leaveRoom();
+      stopBoardPoll();
+      clearHtmlFrame();
+      enterPlatform("creativity");
+    });
+    sideAccount.addEventListener("click", function () {
+      closeSidePanel();
+      if (REMOTE && state.account) openProfileModal();
+      else openAccountModal("signup");
+    });
+    sideFriends.addEventListener("click", function () {
+      closeSidePanel();
+      openMenu();
+      setTimeout(function () {
+        if (!friendSearchForm.hidden) {
+          friendSearchForm.scrollIntoView({ block: "center", behavior: "smooth" });
+          friendSearchInput.focus();
+        }
+      }, 80);
+    });
 
     profileClose.addEventListener("click", function () {
       profileModal.hidden = true;
@@ -3889,6 +4200,8 @@
 
     window.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
+        if (state.sideOpen) closeSidePanel();
+        if (!expModal.hidden) closeExpModal();
         if (!boardViewModal.hidden) closeBoardView();
         if (!boardModal.hidden) {
           clearBoardCompose();
@@ -3975,16 +4288,17 @@
 
   /* ---------- Démarrage ---------- */
 
-    function showView(view) {
+  function showView(view) {
     appEl.setAttribute("data-view", view);
     wrap.hidden = view !== "pixel";
     chatView.hidden = view !== "chat";
     boardView.hidden = view !== "board";
     htmlView.hidden = view !== "html";
+    creativityView.hidden = view !== "creativity";
   }
 
   function enterPlatform(name) {
-    if (name !== "pixel" && name !== "chat" && name !== "board" && name !== "html") return;
+    if (name !== "pixel" && name !== "chat" && name !== "board" && name !== "creativity") return;
     if (name === "chat") {
       if (!REMOTE) {
         toast("La discussion a besoin de la connexion au serveur.");
@@ -4000,11 +4314,13 @@
       toast("Le tableau des souvenirs a besoin de la connexion au serveur.");
       return;
     }
-    if (name === "html" && !REMOTE) {
-      toast("Les pages HTML ont besoin de la connexion au serveur.");
+    if (name === "creativity" && !REMOTE) {
+      toast("Le panneau de créativité a besoin de la connexion au serveur.");
       return;
     }
+    closeSidePanel();
     platformMenu.hidden = true;
+    clearHtmlFrame();
     showView(name);
     if (name === "pixel") {
       if ((REMOTE && !state.account) || (!state.account && !state.pseudo)) {
@@ -4022,11 +4338,9 @@
       requestBoardDraw();
       return;
     }
-    if (name === "html") {
-      closeHtmlPage();
-      htmlErrorReset();
-      resetHtmlFile();
-      loadHtmlPages();
+    if (name === "creativity") {
+      renderCreativity();
+      loadExperiences();
       return;
     }
     applyChatMode();
@@ -4042,8 +4356,10 @@
     stopChatPoll();
     stopBoardPoll();
     closeBoardView();
-    closeHtmlPage();
+    closeSidePanel();
+    clearHtmlFrame();
     if (!boardModal.hidden) clearBoardCompose();
+    if (!expModal.hidden) closeExpModal();
     setBoardTool("move");
     showView("pixel");
     platformMenu.hidden = false;
@@ -4051,6 +4367,7 @@
     loadFriendsPanel();
     updateZoomLabel();
     requestDraw();
+    if (REMOTE) loadExperiences();
   }
 
   function init() {
@@ -4062,6 +4379,7 @@
 
     if (REMOTE) {
       initRemote();
+      loadExperiences();
     } else {
       loadLocal();
       requestDraw();

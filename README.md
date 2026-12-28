@@ -22,18 +22,28 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 - `souvenirs-setup.sql` : script SQL des amis, du tableau des souvenirs et du
   stockage des photos et des sons (déjà exécuté)
 - `html-setup.sql` : script SQL des pages HTML (déjà exécuté)
+- `creativite-setup.sql` : script SQL des logos des expériences du panneau de
+  créativité (déjà exécuté)
 - `README.md` : ce fichier
 
 ## Comment ça marche
 
 - **Menu des plateformes** : à l'arrivée, le site (Platfull, « Le réseau social
   créé par vous. ») affiche un menu avec les plateformes disponibles :
-  « Pixel » (la toile), « Discussion anonyme », « Le tableau des souvenirs »
-  et « Pages HTML ».
+  « Pixel » (la toile), « Discussion anonyme », « Le tableau des souvenirs »,
+  une barre de recherche des expériences publiées, puis un bouton
+  « Panneau de créativité ».
   Le compte est pour tout le site : la fenêtre de compte s'ouvre dès
   l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
   les plateformes. Un bouton de compte est aussi dans le menu.
   Le bouton « Plateformes » en haut à gauche ramène au menu.
+- **Recherche sur la page d'accueil** : la barre de recherche cherche les
+  expériences publiées par leur nom ou par le pseudo de l'auteur (sans tenir
+  compte des accents). Un clic sur un résultat ouvre l'expérience.
+- **Menu latéral** : le bouton « Menu » en haut à droite ouvre un panneau qui
+  glisse depuis le côté droit. Il contient « Panneau de créativité », les
+  plateformes, le compte et « Amis » (qui ramène au menu, sur la recherche
+  d'amis). Un clic sur le fond ou la touche Échap le referme.
 - **Amis (dans le menu d'accueil)** : avec un compte, on peut chercher
   d'autres comptes par leur pseudo, leur envoyer une demande d'ami (une seule
   demande toutes les 5 secondes), accepter ou refuser les demandes reçues, et
@@ -75,15 +85,21 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   Pour ajouter une plateforme plus tard : ajouter une carte avec
   `data-platform="nom"` dans `#platform-menu` (index.html) et traiter ce nom
   dans `enterPlatform` (script.js).
-- **Pages HTML** : on envoie un fichier `.html` ou `.htm` (300 Ko max, compte
-  obligatoire pour publier). La page s'affiche dans un grand cadre blanc isolé
-  (`iframe` avec `sandbox`), sous la barre du site : le bouton « Plateformes »
-  et le bouton « Quitter la page » permettent de sortir quand on veut. Le code
-  des pages est gardé dans la table `html_pages` (pas dans le stockage de
-  fichiers). Les scripts des pages marchent dans le cadre, mais elles ne
-  peuvent pas lire le compte ni les données de Platfull. Chacun peut ouvrir
-  les pages publiées ; seul l'auteur (ou un administrateur) peut supprimer
-  une page.
+- **Panneau de créativité** : un tableau de bord qui rassemble les
+  expériences publiées (les tiennes en premier, puis celles des autres).
+  Chaque carte montre le logo (ou l'initiale du nom), le nom, l'auteur et la
+  date, avec les boutons « Ouvrir » et « Supprimer » (seul l'auteur ou un
+  administrateur peut supprimer). Le bouton « + Poster une nouvelle
+  expérience » ouvre une fenêtre : un nom (60 caractères max), un logo
+  facultatif (PNG, JPG, WEBP ou GIF, 200 Ko max, gardé avec l'expérience) et
+  un fichier `.html` ou `.htm` (300 Ko max). Un compte est obligatoire pour
+  poster. L'expérience s'affiche dans un grand cadre isolé (`iframe` avec
+  `sandbox`), sous la barre du site : « Plateformes » et « Quitter
+  l'expérience » permettent de sortir quand on veut (on revient alors au
+  panneau de créativité). Le code et le logo sont gardés dans la table
+  `html_pages` (pas dans le stockage de fichiers). Les scripts des
+  expériences marchent dans le cadre, mais elles ne peuvent pas lire le
+  compte ni les données de Platfull.
 - **Stockage partagé (Supabase, offre gratuite)** : les pixels, les comptes,
   les sessions, les salons, les amis et les souvenirs (textes et dessins) sont
   enregistrés dans le projet Supabase `mon-site` et diffusés aux autres
@@ -129,5 +145,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=17`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=18`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.
