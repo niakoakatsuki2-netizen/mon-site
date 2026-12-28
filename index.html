@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 
@@ -64,6 +64,45 @@
           <span class="hint-mouse">Curseur : ouvrir ou supprimer un trait ou un souvenir · Crayon : dessiner · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
           <span class="hint-touch">Choisis un outil puis touche le tableau · Deux doigts : déplacer et zoomer</span>
         </p>
+      </div>
+    </section>
+
+    <section id="html-view" hidden>
+      <div id="html-list" class="html-list">
+        <div class="html-inner">
+          <form id="html-form" class="modal-card html-upload" autocomplete="off">
+            <h2>Publier une page HTML</h2>
+            <p class="modal-text">Choisis un fichier .html (300 Ko max). La page s'affiche dans un cadre isolé, avec la barre du site pour quitter quand tu veux.</p>
+            <label class="file-drop" for="html-file">
+              <span id="html-file-label">Choisir un fichier .html</span>
+              <input id="html-file" type="file" accept=".html,.htm,text/html">
+            </label>
+            <p id="html-error" class="form-error" role="alert" hidden></p>
+            <div class="modal-actions">
+              <button id="html-submit" class="btn btn-primary" type="submit">Publier la page</button>
+            </div>
+          </form>
+          <div class="html-pages">
+            <div class="html-pages-head">
+              <p class="html-pages-title">Pages publiées</p>
+              <button id="html-refresh" class="tool-btn" type="button">Actualiser</button>
+            </div>
+            <div id="html-pages-list" class="html-pages-list"></div>
+            <p id="html-empty" class="modal-text" hidden>Aucune page pour l'instant. Publie la première !</p>
+          </div>
+        </div>
+      </div>
+      <div id="html-viewer" class="html-viewer" hidden>
+        <div class="html-viewer-head">
+          <div class="html-viewer-info">
+            <h2 id="html-viewer-title">Page</h2>
+            <p id="html-viewer-meta" class="modal-text"></p>
+          </div>
+          <button id="html-quit" class="btn btn-primary" type="button">Quitter la page</button>
+        </div>
+        <div class="html-stage">
+          <iframe id="html-frame" class="html-frame" title="Page HTML" sandbox="allow-scripts allow-modals allow-popups"></iframe>
+        </div>
       </div>
     </section>
 
@@ -134,6 +173,11 @@
           <span class="platform-icon" aria-hidden="true">◈</span>
           <span class="platform-name">Le tableau des souvenirs</span>
           <span class="platform-desc">Un tableau infini : photos, post-its, lettres privées, sons et dessins au crayon lumineux.</span>
+        </button>
+        <button id="platform-html" class="platform-card" type="button" data-platform="html">
+          <span class="platform-icon" aria-hidden="true">&lt;/&gt;</span>
+          <span class="platform-name">Pages HTML</span>
+          <span class="platform-desc">Envoie un fichier .html et affiche-le dans un cadre, avec la barre du site pour quitter quand tu veux.</span>
         </button>
       </div>
       <div id="menu-friends" class="menu-friends">
@@ -259,7 +303,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=16"></script>
-  <script src="script.js?v=16"></script>
+  <script src="config.js?v=17"></script>
+  <script src="script.js?v=17"></script>
 </body>
 </html>

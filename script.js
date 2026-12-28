@@ -176,6 +176,21 @@
   var friendIncoming = $("#friend-incoming");
   var friendOutgoing = $("#friend-outgoing");
   var friendFriends = $("#friend-friends");
+  var htmlView = $("#html-view");
+  var htmlList = $("#html-list");
+  var htmlForm = $("#html-form");
+  var htmlFile = $("#html-file");
+  var htmlFileLabel = $("#html-file-label");
+  var htmlError = $("#html-error");
+  var htmlSubmit = $("#html-submit");
+  var htmlPagesList = $("#html-pages-list");
+  var htmlRefresh = $("#html-refresh");
+  var htmlEmpty = $("#html-empty");
+  var htmlViewer = $("#html-viewer");
+  var htmlViewerTitle = $("#html-viewer-title");
+  var htmlViewerMeta = $("#html-viewer-meta");
+  var htmlQuit = $("#html-quit");
+  var htmlFrame = $("#html-frame");
 
   var state = {
     pixels: new Map(),
@@ -228,6 +243,11 @@
       viewItem: null,
       playingId: null,
       status: REMOTE ? "connecting" : "local"
+    },
+    html: {
+      pages: [],
+      file: null,
+      current: null
     },
     status: REMOTE ? "connecting" : "local"
   };
@@ -2901,6 +2921,246 @@
       });
   }
 
+  /* ---------- Pages HTML ---------- */
+
+  function showHtmlError(message) {
+    htmlError.textContent = message;
+    htmlError.hidden = false;
+  }
+
+  function htmlErrorReset() {
+    htmlError.hidden = true;
+    htmlError.textContent = "";
+  }
+
+  function resetHtmlFile() {
+    state.html.file = null;
+    htmlFile.value = "";
+    htmlFileLabel.textContent = "Choisir un fichier .html";
+  }
+
+  function onHtmlFileChange() {
+    var file = htmlFile.files && htmlFile.files[0];
+    if (!file) return;
+    state.html.file = null;
+    htmlErrorReset();
+    var name = String(file.name || "");
+    if (!/\.html?$/i.test(name) && file.type !== "text/html") {
+      showHtmlError("Choisis un fichier .html ou .htm.");
+      resetHtmlFile();
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      showHtmlError("Le fichier doit faire 300 Ko au plus.");
+      resetHtmlFile();
+      return;
+    }
+    state.html.file = file;
+    htmlFileLabel.textContent = name;
+  }
+
+  function loadHtmlPages() {
+    if (!state.client) {
+      htmlPagesList.innerHTML = "";
+      htmlEmpty.hidden = false;
+      return;
+    }
+    var token = state.account ? state.account.token : "";
+    state.client
+      .rpc("html_list", { p_token: token })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        state.html.pages = data.pages || [];
+        renderHtmlPages();
+      })
+      .catch(function (err) {
+        console.warn("Pages HTML :", err);
+        toast("Impossible de charger les pages. Vérifie ta connexion.");
+      });
+  }
+
+  function renderHtmlPages() {
+    htmlPagesList.innerHTML = "";
+    var pages = state.html.pages || [];
+    htmlEmpty.hidden = Boolean(pages.length);
+    pages.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "html-page-item";
+      var info = document.createElement("div");
+      info.className = "html-page-info";
+      var name = document.createElement("span");
+      name.className = "html-page-name";
+      name.textContent = p.title || "Page sans titre";
+      var meta = document.createElement("span");
+      meta.className = "html-page-meta";
+      meta.textContent = "par " + (p.owner_name || "?") + " · " + longDate(p.created_at);
+      info.appendChild(name);
+      info.appendChild(meta);
+      row.appendChild(info);
+      var actions = document.createElement("div");
+      actions.className = "html-page-actions";
+      var open = document.createElement("button");
+      open.type = "button";
+      open.className = "btn btn-primary";
+      open.textContent = "Ouvrir";
+      open.addEventListener("click", function () {
+        openHtmlPage(p);
+      });
+      actions.appendChild(open);
+      if (p.is_owner || isAdmin()) {
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn btn-ghost";
+        del.textContent = "Supprimer";
+        del.addEventListener("click", function () {
+          deleteHtmlPage(p, del);
+        });
+        actions.appendChild(del);
+      }
+      row.appendChild(actions);
+      htmlPagesList.appendChild(row);
+    });
+  }
+
+  function submitHtmlPage(e) {
+    e.preventDefault();
+    htmlErrorReset();
+    if (!REMOTE) {
+      showHtmlError("Les pages HTML ont besoin de la connexion au serveur. Réessaie plus tard.");
+      return;
+    }
+    if (!ensureAccount("Il faut un compte pour publier une page HTML. Crée-le, ou connecte-toi.")) return;
+    if (htmlSubmit.disabled) return;
+    if (!state.client || !state.account) {
+      showHtmlError("Connexion au serveur impossible. Réessaie.");
+      return;
+    }
+    if (!state.html.file) {
+      showHtmlError("Choisis un fichier .html.");
+      return;
+    }
+    var file = state.html.file;
+    var token = state.account.token;
+    htmlSubmit.disabled = true;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var code = String(reader.result || "");
+      if (!code.trim()) {
+        htmlSubmit.disabled = false;
+        showHtmlError("Ce fichier est vide.");
+        return;
+      }
+      if (code.length > 300000) {
+        htmlSubmit.disabled = false;
+        showHtmlError("Le fichier doit faire 300 Ko au plus.");
+        return;
+      }
+      var title = String(file.name || "Page")
+        .replace(/\.html?$/i, "")
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .trim()
+        .slice(0, 60);
+      if (!title) title = "Page sans titre";
+      state.client
+        .rpc("html_add", { p_token: token, p_title: title, p_code: code })
+        .then(function (res) {
+          htmlSubmit.disabled = false;
+          if (res.error) throw res.error;
+          var data = res.data || {};
+          if (data.error) {
+            if (/^Session/.test(data.error)) {
+              lostSession(data.error);
+              return;
+            }
+            showHtmlError(data.error);
+            return;
+          }
+          resetHtmlFile();
+          toast("Page publiée : " + title);
+          loadHtmlPages();
+        })
+        .catch(function (err) {
+          htmlSubmit.disabled = false;
+          console.warn("Page HTML :", err);
+          showHtmlError("Envoi impossible. Vérifie ta connexion et réessaie.");
+        });
+    };
+    reader.onerror = function () {
+      htmlSubmit.disabled = false;
+      showHtmlError("Impossible de lire ce fichier.");
+    };
+    reader.readAsText(file);
+  }
+
+  function openHtmlPage(page) {
+    if (!state.client) {
+      toast("Connexion au serveur impossible. Réessaie.");
+      return;
+    }
+    var token = state.account ? state.account.token : "";
+    htmlViewerTitle.textContent = page.title || "Page";
+    htmlViewerMeta.textContent = "par " + (page.owner_name || "?") + " · " + longDate(page.created_at);
+    state.client
+      .rpc("html_get", { p_token: token, p_id: page.id })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          toast(data.error);
+          loadHtmlPages();
+          return;
+        }
+        var code = data.page && typeof data.page.code === "string" ? data.page.code : "";
+        state.html.current = page;
+        htmlFrame.srcdoc = code;
+        htmlList.hidden = true;
+        htmlViewer.hidden = false;
+      })
+      .catch(function (err) {
+        console.warn("Ouverture page :", err);
+        toast("Impossible d'ouvrir la page. Vérifie ta connexion.");
+      });
+  }
+
+  function closeHtmlPage() {
+    if (!htmlViewer) return;
+    state.html.current = null;
+    htmlFrame.removeAttribute("srcdoc");
+    htmlFrame.src = "about:blank";
+    htmlViewer.hidden = true;
+    htmlList.hidden = false;
+  }
+
+  function deleteHtmlPage(page, button) {
+    if (!state.client || !state.account) return;
+    if (button.disabled) return;
+    button.disabled = true;
+    state.client
+      .rpc("html_delete", { p_token: state.account.token, p_id: page.id })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          button.disabled = false;
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        toast("Page supprimée.");
+        if (state.html.current && state.html.current.id === page.id) closeHtmlPage();
+        loadHtmlPages();
+      })
+      .catch(function (err) {
+        button.disabled = false;
+        console.warn("Suppression page :", err);
+        toast("Suppression impossible. Vérifie ta connexion.");
+      });
+  }
+
   /* ---------- Amis (menu d'accueil) ---------- */
 
   function friendRow(username) {
@@ -3600,6 +3860,11 @@
     boardViewAudio.addEventListener("ended", clearBoardPlaying);
     friendSearchForm.addEventListener("submit", submitFriendSearch);
 
+    htmlForm.addEventListener("submit", submitHtmlPage);
+    htmlFile.addEventListener("change", onHtmlFileChange);
+    htmlRefresh.addEventListener("click", loadHtmlPages);
+    htmlQuit.addEventListener("click", closeHtmlPage);
+
     profileClose.addEventListener("click", function () {
       profileModal.hidden = true;
     });
@@ -3715,10 +3980,11 @@
     wrap.hidden = view !== "pixel";
     chatView.hidden = view !== "chat";
     boardView.hidden = view !== "board";
+    htmlView.hidden = view !== "html";
   }
 
   function enterPlatform(name) {
-    if (name !== "pixel" && name !== "chat" && name !== "board") return;
+    if (name !== "pixel" && name !== "chat" && name !== "board" && name !== "html") return;
     if (name === "chat") {
       if (!REMOTE) {
         toast("La discussion a besoin de la connexion au serveur.");
@@ -3732,6 +3998,10 @@
     }
     if (name === "board" && !REMOTE) {
       toast("Le tableau des souvenirs a besoin de la connexion au serveur.");
+      return;
+    }
+    if (name === "html" && !REMOTE) {
+      toast("Les pages HTML ont besoin de la connexion au serveur.");
       return;
     }
     platformMenu.hidden = true;
@@ -3752,6 +4022,13 @@
       requestBoardDraw();
       return;
     }
+    if (name === "html") {
+      closeHtmlPage();
+      htmlErrorReset();
+      resetHtmlFile();
+      loadHtmlPages();
+      return;
+    }
     applyChatMode();
     renderRecentRooms();
     if (!state.chat.room) {
@@ -3765,6 +4042,7 @@
     stopChatPoll();
     stopBoardPoll();
     closeBoardView();
+    closeHtmlPage();
     if (!boardModal.hidden) clearBoardCompose();
     setBoardTool("move");
     showView("pixel");
