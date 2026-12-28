@@ -2307,3 +2307,298 @@ body::before {
     overflow: visible;
   }
 }
+
+/* --- Notifications (badge) --- */
+
+.side-toggle {
+  position: relative;
+}
+
+.side-item {
+  position: relative;
+}
+
+.notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  margin-left: 0.35rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+.notif-badge[hidden] {
+  display: none;
+}
+
+/* --- Compteur de pixels --- */
+
+.pixel-stats {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.8rem;
+  z-index: 4;
+  max-width: min(15rem, calc(100% - 9rem));
+  padding: 0.55rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: none;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.pixel-stats-title {
+  margin: 0 0 0.2rem;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pixel-stats-me {
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text);
+}
+
+.pixel-stats-top {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.pixel-stats-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.pixel-stats-row.is-me {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pixel-stats-rank {
+  min-width: 1.1rem;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+}
+
+.pixel-stats-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pixel-stats-count {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .pixel-stats-top {
+    display: none;
+  }
+}
+
+/* --- Repères partagés --- */
+
+.waypoint-panel {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.8rem;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: min(21rem, calc(100% - 1.6rem));
+  max-height: calc(100% - 4.5rem);
+  padding: 0.85rem;
+  border-radius: 1rem;
+  background: var(--glass-strong);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+}
+
+.waypoint-panel[hidden] {
+  display: none;
+}
+
+.waypoint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.waypoint-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.waypoint-form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.waypoint-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.waypoint-form input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.waypoint-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.waypoint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.waypoint-empty {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.waypoint-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+
+.waypoint-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.waypoint-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waypoint-meta {
+  font-size: 0.68rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waypoint-actions {
+  display: flex;
+  gap: 0.3rem;
+  flex: none;
+}
+
+.waypoint-actions .btn {
+  padding: 0.38rem 0.6rem;
+  font-size: 0.6rem;
+}
+
+/* --- Réactions sur les souvenirs --- */
+
+.board-reactions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.board-reactions[hidden] {
+  display: none;
+}
+
+.react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.react-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: var(--line-strong);
+}
+
+.react-btn[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #0a0a0b;
+}
+
+/* --- Changement de mot de passe --- */
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.password-form[hidden] {
+  display: none;
+}

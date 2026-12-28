@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie, discute anonymement dans des salons privés et accroche tes souvenirs sur un tableau infini.">
-  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 
@@ -25,6 +25,7 @@
         </label>
         <button id="select-tool" class="tool-btn" type="button" aria-pressed="false" title="Sélection : glisser pour entourer des pixels, puis les colorier ou les supprimer">Sélection</button>
         <button id="eraser" class="tool-btn" type="button" aria-pressed="false" title="Gomme : efface un pixel">Gomme</button>
+        <button id="waypoint-toggle" class="tool-btn" type="button" aria-pressed="false" title="Repères : poser et retrouver des points sur la toile">Repère</button>
       </div>
 
       <div id="board-tools" class="board-tools" role="toolbar" aria-label="Outils du tableau des souvenirs">
@@ -45,7 +46,7 @@
       </div>
 
       <button id="pseudo-btn" class="pseudo-btn pseudo-btn--empty" type="button">Se connecter</button>
-      <button id="side-toggle" class="tool-btn side-toggle" type="button" title="Ouvrir le menu latéral" aria-controls="side-panel" aria-expanded="false">Menu</button>
+      <button id="side-toggle" class="tool-btn side-toggle" type="button" title="Ouvrir le menu latéral" aria-controls="side-panel" aria-expanded="false">Menu<span id="menu-badge" class="notif-badge" hidden></span></button>
     </header>
 
     <main id="canvas-wrap">
@@ -58,6 +59,23 @@
         <button id="selection-color" class="tool-btn" type="button" title="Colorier les pixels sélectionnés avec la couleur choisie">Colorier</button>
         <button id="selection-delete" class="tool-btn" type="button" title="Supprimer les pixels sélectionnés">Supprimer</button>
         <button id="selection-cancel" class="tool-btn" type="button" title="Annuler la sélection">Annuler</button>
+      </div>
+      <div id="pixel-stats" class="pixel-stats" aria-live="polite">
+        <p class="pixel-stats-title">Pixels</p>
+        <p id="pixel-stats-me" class="pixel-stats-me"></p>
+        <ol id="pixel-stats-top" class="pixel-stats-top"></ol>
+      </div>
+      <div id="waypoint-panel" class="waypoint-panel" hidden>
+        <div class="waypoint-head">
+          <p class="waypoint-title">Repères partagés</p>
+          <button id="waypoint-close" class="tool-btn" type="button" aria-label="Fermer les repères">Fermer</button>
+        </div>
+        <form id="waypoint-form" class="waypoint-form" autocomplete="off">
+          <input id="waypoint-label" type="text" maxlength="30" placeholder="Nom du repère (ex. : ma maison)" aria-label="Nom du repère">
+          <button id="waypoint-submit" class="btn btn-primary" type="submit">Poser ici</button>
+        </form>
+        <p class="waypoint-hint">Le repère se pose au centre de l'écran. Tous les visiteurs voient les repères de tout le monde.</p>
+        <div id="waypoint-list" class="waypoint-list"></div>
       </div>
       <p class="hint">
         <span class="hint-mouse">Clic gauche : dessiner · Sélection : glisser pour entourer · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
@@ -244,6 +262,16 @@
       <h2 id="profile-name">Compte</h2>
       <p class="modal-text"><span id="profile-badge" class="badge" hidden>Administrateur</span></p>
       <p id="profile-text" class="modal-text"></p>
+      <button id="profile-password-toggle" class="btn btn-ghost" type="button">Changer mon mot de passe</button>
+      <form id="password-form" class="password-form" autocomplete="off" hidden>
+        <input id="password-old" type="password" maxlength="72" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel" autocomplete="current-password">
+        <input id="password-new" type="password" maxlength="72" placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe" autocomplete="new-password">
+        <p id="password-error" class="form-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button id="password-cancel" class="btn btn-ghost" type="button">Annuler</button>
+          <button id="password-submit" class="btn btn-primary" type="submit">Changer</button>
+        </div>
+      </form>
       <div class="modal-actions">
         <button id="profile-logout" class="btn btn-ghost" type="button">Se déconnecter</button>
         <button id="profile-close" class="btn btn-primary" type="button">Fermer</button>
@@ -314,6 +342,10 @@
       <p id="board-view-text" class="board-view-text" hidden></p>
       <p id="board-view-sound-label" class="modal-text" hidden>Son</p>
       <audio id="board-view-audio" class="board-audio-preview" controls hidden></audio>
+      <div id="board-reactions" class="board-reactions" hidden>
+        <button id="react-heart" class="react-btn" type="button" data-reaction="heart" aria-pressed="false">❤️ <span id="react-heart-count">0</span></button>
+        <button id="react-thumb" class="react-btn" type="button" data-reaction="thumb" aria-pressed="false">👍 <span id="react-thumb-count">0</span></button>
+      </div>
       <div class="modal-actions">
         <button id="board-view-delete" class="btn btn-ghost" type="button" hidden>Supprimer</button>
         <button id="board-view-close" class="btn btn-primary" type="button">Fermer</button>
@@ -360,7 +392,7 @@
       <button class="side-item" type="button" data-side-platform="board"><span class="side-item-icon" aria-hidden="true">◈</span> Le tableau des souvenirs</button>
       <p class="side-title">Compte</p>
       <button id="side-account" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">●</span> <span id="side-account-label">Se connecter</span></button>
-      <button id="side-friends" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">＋</span> Amis</button>
+      <button id="side-friends" class="side-item" type="button"><span class="side-item-icon" aria-hidden="true">＋</span> Amis<span id="side-friends-badge" class="notif-badge" hidden></span></button>
     </div>
     <p class="side-foot">Le réseau social créé par vous.</p>
   </aside>
@@ -368,7 +400,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=23"></script>
-  <script src="script.js?v=23"></script>
+  <script src="config.js?v=24"></script>
+  <script src="script.js?v=24"></script>
 </body>
 </html>

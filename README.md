@@ -24,6 +24,9 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 - `html-setup.sql` : script SQL des pages HTML (déjà exécuté)
 - `creativite-setup.sql` : script SQL des logos des expériences du panneau de
   créativité (déjà exécuté)
+- `ameliorations-setup.sql` : script SQL des réactions sur les souvenirs, du
+  changement de mot de passe, du compteur de pixels et des repères partagés
+  (déjà exécuté)
 - `README.md` : ce fichier
 
 ## Comment ça marche
@@ -137,6 +140,32 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
 - **Administrateur** : le compte `nils` est administrateur. Il peut effacer ou
   modifier les pixels de tout le monde. Pour changer son mot de passe ou créer
   un autre admin, il suffit de modifier la table `accounts` dans Supabase.
+- **Sans configuration** (`config.js` vide) : le site repasse en « mode local ».
+- **Réactions sur les souvenirs** : dans la fenêtre d'un souvenir (photo,
+  post-it, son ou dessin), deux boutons ❤️ et 👍 permettent de réagir. Un clic
+  ajoute la réaction, un second clic la retire ; on ne peut en avoir qu'une par
+  souvenir. Les nombres sont visibles sur le tableau, au-dessus de chaque
+  souvenir. Il faut un compte pour réagir. Les lettres n'ont pas de réaction.
+- **Repères partagés (waypoints)** : sur la toile Pixel, le bouton « Repère »
+  ouvre un panneau pour poser un point nommé (30 caractères max) au centre de
+  l'écran. Tous les visiteurs voient les repères de tout le monde sur la toile,
+  avec leur nom et celui de leur auteur. Le panneau liste tous les repères :
+  « Aller » recentre la vue sur l'un d'eux, « Supprimer » retire les siens (un
+  administrateur peut tous les retirer). Chaque compte peut poser 30 repères au
+  plus, avec 2 secondes entre deux. Les repères arrivent en direct.
+- **Compteur de pixels** : en haut à gauche de la toile, un petit panneau
+  affiche ton nombre de pixels, le total et le classement des 10 premiers.
+  Il se met à jour toutes les 15 secondes environ.
+- **Changement de mot de passe** : dans la fenêtre de compte (bouton avec ton
+  pseudo), « Changer mon mot de passe » demande l'ancien mot de passe puis le
+  nouveau (6 caractères minimum).
+- **Notifications** : quand tu reçois une demande d'ami, un petit chiffre rouge
+  apparaît sur le bouton « Menu » et sur « Amis » dans le menu latéral. Il
+  s'efface dès que la demande est acceptée ou refusée (vérification toutes les
+  20 secondes).
+- **Photos compressées** : avant l'envoi sur le tableau, une photo est réduite
+  dans le navigateur (1600 pixels au plus grand côté, qualité 0,82). Les GIF ne
+  changent pas, pour garder l'animation.
 - **Sans configuration** (`config.js` vide) : le site repasse en « mode local ».
   Les pixels restent alors dans le navigateur de chaque personne.
 

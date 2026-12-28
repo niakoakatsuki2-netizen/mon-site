@@ -218,6 +218,29 @@
   var sideAccount = $("#side-account");
   var sideAccountLabel = $("#side-account-label");
   var sideFriends = $("#side-friends");
+  var waypointToggle = $("#waypoint-toggle");
+  var waypointPanel = $("#waypoint-panel");
+  var waypointClose = $("#waypoint-close");
+  var waypointForm = $("#waypoint-form");
+  var waypointLabel = $("#waypoint-label");
+  var waypointSubmit = $("#waypoint-submit");
+  var waypointList = $("#waypoint-list");
+  var pixelStatsMe = $("#pixel-stats-me");
+  var pixelStatsTop = $("#pixel-stats-top");
+  var menuBadge = $("#menu-badge");
+  var sideFriendsBadge = $("#side-friends-badge");
+  var profilePasswordToggle = $("#profile-password-toggle");
+  var passwordForm = $("#password-form");
+  var passwordOld = $("#password-old");
+  var passwordNew = $("#password-new");
+  var passwordError = $("#password-error");
+  var passwordCancel = $("#password-cancel");
+  var passwordSubmit = $("#password-submit");
+  var boardReactionsEl = $("#board-reactions");
+  var reactHeart = $("#react-heart");
+  var reactHeartCount = $("#react-heart-count");
+  var reactThumb = $("#react-thumb");
+  var reactThumbCount = $("#react-thumb-count");
 
   var state = {
     pixels: new Map(),
@@ -284,6 +307,15 @@
     },
     sideOpen: false,
     homeSearchTimer: null,
+    waypoints: {
+      items: new Map(),
+      panelOpen: false
+    },
+    notif: {
+      incoming: 0,
+      timer: null,
+      busy: false
+    },
     status: REMOTE ? "connecting" : "local"
   };
 
@@ -385,6 +417,9 @@
       ctx.fillStyle = p.color;
       ctx.fillRect(ox + p.x * s, oy + p.y * s, s, s);
     });
+
+    // Repères partagés
+    drawWaypoints(ox, oy, s, w, h);
 
     // Sélection en cours
     if (state.sel) {
@@ -710,6 +745,7 @@
         if (state.status === "offline" || state.status === "connecting") {
           setStatus("online");
         }
+        loadPixelStats();
       })
       .catch(function (err) {
         if (err && err.session) {
@@ -833,6 +869,27 @@
           if (state.status === "online") setStatus("offline");
         }
       });
+
+    // Temps réel des repères
+    state.client
+      .channel("waypoints-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "waypoints" },
+        function (payload) {
+          if (payload.eventType === "DELETE") {
+            var old = payload.old || {};
+            if (old.id) waypointRemove(old.id);
+          } else if (payload.new && payload.new.id) {
+            waypointSet(payload.new);
+          }
+        }
+      )
+      .subscribe(function () {});
+
+    loadWaypoints();
+    startNotifPoll();
+    loadPixelStats();
   }
 
   /* ---------- Souris et tactile ---------- */
@@ -907,6 +964,8 @@
     profileModal.hidden = true;
     refreshAccountButton();
     loadFriendsPanel();
+    startNotifPoll();
+    loadPixelStats();
     if (REMOTE && state.client) loadExperiences();
     toast("Bienvenue " + state.account.username + " !");
     requestDraw();
@@ -921,8 +980,11 @@
     }
     state.account = null;
     storageRemove(STORAGE_SESSION);
+    stopNotifPoll();
+    setFriendBadge(0);
     refreshAccountButton();
     loadFriendsPanel();
+    loadPixelStats();
     if (REMOTE && state.client) loadExperiences();
     requestDraw();
   }
@@ -937,6 +999,12 @@
     profileText.textContent = state.account.is_admin
       ? "Tu es administrateur : tu peux effacer les pixels de tout le monde."
       : "Tes pixels sont protégés : seul toi peux les modifier ou les effacer.";
+    passwordForm.hidden = true;
+    passwordError.hidden = true;
+    passwordError.textContent = "";
+    passwordOld.value = "";
+    passwordNew.value = "";
+    profilePasswordToggle.hidden = false;
     profileModal.hidden = false;
   }
 
@@ -1618,6 +1686,10 @@
       var it = state.board.items.get(state.board.order[i]);
       if (it && it.type !== "stroke") drawBoardItem(it);
     }
+    for (i = 0; i < state.board.order.length; i++) {
+      var bi = state.board.items.get(state.board.order[i]);
+      if (bi && bi.type !== "stroke" && bi.type !== "letter") drawBoardReactionBadge(bi);
+    }
     if (state.board.draft && state.board.draft.length) drawBoardStroke(state.board.draft, 4, s);
 
     bctx.restore();
@@ -1932,11 +2004,20 @@
         if (
           Boolean(cur.opened) !== Boolean(it.opened) ||
           Boolean(cur.is_recipient) !== Boolean(it.is_recipient) ||
-          Boolean(cur.is_owner) !== Boolean(it.is_owner)
+          Boolean(cur.is_owner) !== Boolean(it.is_owner) ||
+          JSON.stringify(cur.reactions || {}) !== JSON.stringify(it.reactions || {}) ||
+          (cur.my_reaction || "") !== (it.my_reaction || "")
         ) {
           cur.opened = it.opened;
           cur.is_recipient = it.is_recipient;
           cur.is_owner = it.is_owner;
+          cur.reactions = it.reactions;
+          cur.my_reaction = it.my_reaction || null;
+          if (state.board.viewItem && state.board.viewItem.id === cur.id) {
+            state.board.viewItem.reactions = cur.reactions;
+            state.board.viewItem.my_reaction = cur.my_reaction;
+            updateBoardReactionBar(state.board.viewItem);
+          }
           changed = true;
         }
       }
@@ -2244,6 +2325,93 @@
     { passive: false }
   );
 
+  /* ---------- Réactions sur les souvenirs ---------- */
+
+  function reactionCounts(item) {
+    var r = (item && item.reactions) || {};
+    return { heart: Number(r.heart) || 0, thumb: Number(r.thumb) || 0 };
+  }
+
+  function updateBoardReactionBar(item) {
+    if (!boardReactionsEl) return;
+    if (!item || item.type === "letter") {
+      boardReactionsEl.hidden = true;
+      return;
+    }
+    var counts = reactionCounts(item);
+    boardReactionsEl.hidden = false;
+    reactHeartCount.textContent = String(counts.heart);
+    reactThumbCount.textContent = String(counts.thumb);
+    var mine = item.my_reaction || "";
+    reactHeart.setAttribute("aria-pressed", mine === "heart" ? "true" : "false");
+    reactThumb.setAttribute("aria-pressed", mine === "thumb" ? "true" : "false");
+  }
+
+  function reactToBoardItem(reaction) {
+    var item = state.board.viewItem;
+    if (!item || item.type === "letter") return;
+    if (!REMOTE || !state.client) {
+      toast("Les réactions ont besoin de la connexion au serveur.");
+      return;
+    }
+    if (!ensureAccount("Il faut un compte pour réagir. Crée-le, ou connecte-toi.")) return;
+    var btn = reaction === "heart" ? reactHeart : reactThumb;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var next = item.my_reaction === reaction ? null : reaction;
+    state.client
+      .rpc("board_react", { p_token: state.account.token, p_id: item.id, p_reaction: next })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        item.reactions = data.reactions || { heart: 0, thumb: 0 };
+        item.my_reaction = data.my_reaction || null;
+        updateBoardReactionBar(item);
+        requestBoardDraw();
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        console.warn("Réaction :", err);
+        toast("Réaction non enregistrée. Vérifie ta connexion.");
+      });
+  }
+
+  function drawBoardReactionBadge(item) {
+    var counts = reactionCounts(item);
+    if (!counts.heart && !counts.thumb) return;
+    var d = boardDims(item);
+    if (!d.w) return;
+    var text =
+      (counts.heart ? "❤ " + counts.heart : "") +
+      (counts.heart && counts.thumb ? "  " : "") +
+      (counts.thumb ? "👍 " + counts.thumb : "");
+    bctx.save();
+    bctx.font = "600 20px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    var tw = bctx.measureText(text).width;
+    var bx = item.x - d.w / 2 + 14;
+    var by = item.y - d.h / 2 - 34;
+    roundRect(bctx, bx, by, tw + 24, 34, 17);
+    bctx.fillStyle = "rgba(11, 11, 13, 0.88)";
+    bctx.fill();
+    bctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+    bctx.lineWidth = 2;
+    bctx.stroke();
+    bctx.fillStyle = "#ffffff";
+    bctx.textAlign = "left";
+    bctx.textBaseline = "middle";
+    bctx.fillText(text, bx + 12, by + 18);
+    bctx.restore();
+  }
+
   function bZoomAt(px, py, factor) {
     var cam = state.board.cam;
     var s = cam.scale;
@@ -2447,6 +2615,58 @@
         if (res.error) throw res.error;
         return path;
       });
+  }
+
+  // Réduit une photo dans le navigateur avant l'envoi : 1600 px au plus grand côté.
+  // Les GIF passent tels quels pour garder l'animation.
+  function compressBoardPhoto(file) {
+    return new Promise(function (resolve) {
+      if (!file || /^image\/gif$/i.test(file.type || "") || typeof document.createElement !== "function") {
+        resolve(file);
+        return;
+      }
+      var url = URL.createObjectURL(file);
+      var finish = function (out) {
+        URL.revokeObjectURL(url);
+        resolve(out || file);
+      };
+      var img = new Image();
+      img.onerror = function () {
+        finish(file);
+      };
+      img.onload = function () {
+        var MAX = 1600;
+        var iw = img.naturalWidth;
+        var ih = img.naturalHeight;
+        if (!iw || !ih) {
+          finish(file);
+          return;
+        }
+        var factor = Math.min(1, MAX / Math.max(iw, ih));
+        var w = Math.max(1, Math.round(iw * factor));
+        var h = Math.max(1, Math.round(ih * factor));
+        if (factor === 1 && file.size <= 500 * 1024) {
+          finish(file);
+          return;
+        }
+        try {
+          var cv = document.createElement("canvas");
+          cv.width = w;
+          cv.height = h;
+          var c2 = cv.getContext("2d");
+          c2.imageSmoothingQuality = "high";
+          c2.drawImage(img, 0, 0, w, h);
+          var type = /png|webp/i.test(file.type || "") ? "image/webp" : "image/jpeg";
+          cv.toBlob(function (blob) {
+            if (!blob || blob.size >= file.size) finish(file);
+            else finish(blob);
+          }, type, 0.82);
+        } catch (err) {
+          finish(file);
+        }
+      };
+      img.src = url;
+    });
   }
 
   function onBoardPhotoChange() {
@@ -2705,7 +2925,11 @@
         return;
       }
       boardSubmit.disabled = true;
-      uploadBoardFile(c.file, isPhoto ? "photo" : "audio")
+      var source = isPhoto ? compressBoardPhoto(c.file) : Promise.resolve(c.file);
+      source
+        .then(function (ready) {
+          return uploadBoardFile(ready, isPhoto ? "photo" : "audio");
+        })
         .then(function (path) {
           return state.client.rpc("board_add_media", {
             p_token: token,
@@ -2791,6 +3015,7 @@
     var canDelete = Boolean(item && state.account && (item.is_owner || isAdmin()));
     boardViewDelete.hidden = !canDelete;
     boardViewDelete.disabled = false;
+    updateBoardReactionBar(item);
     boardViewModal.hidden = false;
   }
 
@@ -3484,6 +3709,7 @@
           return;
         }
         renderFriendLists(data);
+        setFriendBadge((data.incoming || []).length);
       })
       .catch(function (err) {
         console.warn("Amis :", err);
@@ -4134,6 +4360,439 @@
     }
   }
 
+  /* ---------- Repères (waypoints) partagés ---------- */
+
+  function waypointIsMine(wp) {
+    return Boolean(
+      wp && state.account && (wp.is_owner || wp.owner_id === state.account.account_id || isAdmin())
+    );
+  }
+
+  function waypointSet(row) {
+    if (!row || !row.id) return;
+    var wp = {
+      id: row.id,
+      owner_id: row.owner_id || null,
+      owner_name: row.owner_name || "",
+      x: Number(row.x) || 0,
+      y: Number(row.y) || 0,
+      label: row.label || "Repère",
+      is_owner: Boolean(state.account && row.owner_id === state.account.account_id),
+      created_at: row.created_at || ""
+    };
+    state.waypoints.items.set(wp.id, wp);
+    requestDraw();
+    if (state.waypoints.panelOpen) renderWaypoints();
+  }
+
+  function waypointRemove(id) {
+    if (!state.waypoints.items.has(id)) return;
+    state.waypoints.items.delete(id);
+    requestDraw();
+    if (state.waypoints.panelOpen) renderWaypoints();
+  }
+
+  function loadWaypoints() {
+    if (!REMOTE || !state.client) return;
+    state.client
+      .from("waypoints")
+      .select("id,owner_id,owner_name,x,y,label,created_at")
+      .order("created_at", { ascending: true })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        (res.data || []).forEach(waypointSet);
+      })
+      .catch(function (err) {
+        console.warn("Repères :", err);
+      });
+  }
+
+  function drawWaypoints(ox, oy, s, w, h) {
+    if (!state.waypoints.items.size) return;
+    ctx.save();
+    state.waypoints.items.forEach(function (wp) {
+      var px = ox + (wp.x + 0.5) * s;
+      var py = oy + (wp.y + 0.5) * s;
+      if (px < -260 || px > w + 260 || py < -80 || py > h + 80) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-5.5, -10);
+      ctx.lineTo(5.5, -10);
+      ctx.closePath();
+      ctx.fillStyle = "#facc15";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -15, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#facc15";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -15, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+      ctx.fill();
+      var text = wp.label + " · " + (wp.owner_name || "?");
+      ctx.font = "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      var tw = ctx.measureText(text).width;
+      var bx = 12;
+      var by = -27;
+      roundRect(ctx, bx, by, tw + 16, 22, 11);
+      ctx.fillStyle = "rgba(11, 11, 13, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, bx + 8, by + 11.5);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function openWaypointPanel() {
+    if (!REMOTE) {
+      toast("Les repères ont besoin de la connexion au serveur.");
+      return;
+    }
+    state.waypoints.panelOpen = true;
+    waypointPanel.hidden = false;
+    waypointToggle.setAttribute("aria-pressed", "true");
+    renderWaypoints();
+    setTimeout(function () {
+      waypointLabel.focus();
+    }, 30);
+  }
+
+  function closeWaypointPanel() {
+    state.waypoints.panelOpen = false;
+    if (waypointPanel) waypointPanel.hidden = true;
+    if (waypointToggle) waypointToggle.setAttribute("aria-pressed", "false");
+  }
+
+  function renderWaypoints() {
+    if (!waypointList) return;
+    waypointList.innerHTML = "";
+    var list = [];
+    state.waypoints.items.forEach(function (wp) {
+      list.push(wp);
+    });
+    list.sort(function (a, b) {
+      return String(a.label).localeCompare(String(b.label), "fr", { sensitivity: "base" });
+    });
+    if (!list.length) {
+      var empty = document.createElement("p");
+      empty.className = "waypoint-empty";
+      empty.textContent = "Aucun repère pour l'instant. Écris un nom et clique sur « Poser ici ».";
+      waypointList.appendChild(empty);
+      return;
+    }
+    list.forEach(function (wp) {
+      var row = document.createElement("div");
+      row.className = "waypoint-row";
+      var info = document.createElement("div");
+      info.className = "waypoint-info";
+      var nm = document.createElement("span");
+      nm.className = "waypoint-name";
+      nm.textContent = wp.label;
+      var meta = document.createElement("span");
+      meta.className = "waypoint-meta";
+      meta.textContent = "par " + (wp.owner_name || "?") + " · (" + wp.x + ", " + wp.y + ")";
+      info.appendChild(nm);
+      info.appendChild(meta);
+      row.appendChild(info);
+      var actions = document.createElement("span");
+      actions.className = "waypoint-actions";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "btn btn-primary";
+      go.textContent = "Aller";
+      go.addEventListener("click", function () {
+        gotoWaypoint(wp);
+      });
+      actions.appendChild(go);
+      if (waypointIsMine(wp)) {
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn btn-ghost";
+        del.textContent = "Supprimer";
+        del.addEventListener("click", function () {
+          deleteWaypoint(wp, del);
+        });
+        actions.appendChild(del);
+      }
+      row.appendChild(actions);
+      waypointList.appendChild(row);
+    });
+  }
+
+  function gotoWaypoint(wp) {
+    var s = state.cam.scale;
+    state.cam.x = state.viewW / 2 - (wp.x + 0.5) * s;
+    state.cam.y = state.viewH / 2 - (wp.y + 0.5) * s;
+    updateZoomLabel();
+    requestDraw();
+    toast("Repère : " + wp.label);
+  }
+
+  function submitWaypoint(e) {
+    e.preventDefault();
+    if (!REMOTE || !state.client) return;
+    if (!ensureAccount("Il faut un compte pour poser un repère. Crée-le, ou connecte-toi.")) return;
+    if (!state.account || waypointSubmit.disabled) return;
+    var label = waypointLabel.value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+    if (!label) {
+      toast("Donne un nom à ton repère.");
+      waypointLabel.focus();
+      return;
+    }
+    if (label.length > 30) {
+      toast("Le nom du repère doit faire 30 caractères au plus.");
+      return;
+    }
+    var c = cellAt(state.viewW / 2, state.viewH / 2);
+    if (!c) {
+      toast("Position invalide. Recentre la vue.");
+      return;
+    }
+    waypointSubmit.disabled = true;
+    state.client
+      .rpc("waypoint_add", { p_token: state.account.token, p_x: c.x, p_y: c.y, p_label: label })
+      .then(function (res) {
+        waypointSubmit.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        waypointLabel.value = "";
+        if (data.waypoint) waypointSet(data.waypoint);
+        toast("Repère posé : " + label);
+      })
+      .catch(function (err) {
+        waypointSubmit.disabled = false;
+        console.warn("Repère :", err);
+        toast("Connexion au serveur impossible. Réessaie.");
+      });
+  }
+
+  function deleteWaypoint(wp, button) {
+    if (!state.client || !state.account) return;
+    if (button && button.disabled) return;
+    if (button) button.disabled = true;
+    state.client
+      .rpc("waypoint_delete", { p_token: state.account.token, p_id: wp.id })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (button) button.disabled = false;
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          toast(data.error);
+          return;
+        }
+        waypointRemove(wp.id);
+        toast("Repère supprimé.");
+      })
+      .catch(function (err) {
+        if (button) button.disabled = false;
+        console.warn("Suppression repère :", err);
+        toast("Suppression impossible. Vérifie ta connexion.");
+      });
+  }
+
+  /* ---------- Compteur de pixels ---------- */
+
+  function renderPixelStats(info) {
+    if (!pixelStatsMe || !pixelStatsTop) return;
+    var total = Number(info.total) || 0;
+    var mine = Number(info.mine) || 0;
+    if (REMOTE && state.account) {
+      pixelStatsMe.textContent = "Toi : " + mine + (mine === 1 ? " pixel" : " pixels") + " · Total : " + total;
+    } else {
+      pixelStatsMe.textContent = total + (total === 1 ? " pixel" : " pixels") + " sur la toile";
+    }
+    pixelStatsTop.innerHTML = "";
+    var top = info.top || [];
+    top.forEach(function (row, index) {
+      var li = document.createElement("li");
+      li.className = "pixel-stats-row";
+      if (state.account && row.username === state.account.username) li.classList.add("is-me");
+      if (!REMOTE && state.pseudo && row.username === state.pseudo) li.classList.add("is-me");
+      var rank = document.createElement("span");
+      rank.className = "pixel-stats-rank";
+      rank.textContent = index + 1 + ".";
+      var who = document.createElement("span");
+      who.className = "pixel-stats-name";
+      who.textContent = row.username || "?";
+      var n = document.createElement("span");
+      n.className = "pixel-stats-count";
+      n.textContent = String(Number(row.count) || 0);
+      li.appendChild(rank);
+      li.appendChild(who);
+      li.appendChild(n);
+      pixelStatsTop.appendChild(li);
+    });
+  }
+
+  function localPixelStats() {
+    var counts = {};
+    var total = 0;
+    state.pixels.forEach(function (p) {
+      total++;
+      var name = p.author || "?";
+      counts[name] = (counts[name] || 0) + 1;
+    });
+    var top = Object.keys(counts)
+      .map(function (name) {
+        return { username: name, count: counts[name] };
+      })
+      .sort(function (a, b) {
+        return b.count - a.count || String(a.username).localeCompare(String(b.username));
+      })
+      .slice(0, 10);
+    var mine = state.pseudo ? counts[state.pseudo] || 0 : 0;
+    renderPixelStats({ total: total, mine: mine, top: top });
+  }
+
+  function loadPixelStats() {
+    if (!REMOTE || !state.client) {
+      localPixelStats();
+      return;
+    }
+    var token = state.account ? state.account.token : "";
+    state.client
+      .rpc("pixel_stats", { p_token: token })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) return;
+        renderPixelStats(data);
+      })
+      .catch(function (err) {
+        console.warn("Compteur de pixels :", err);
+      });
+  }
+
+  /* ---------- Notifications (demandes d'ami) ---------- */
+
+  function setFriendBadge(count) {
+    var n = Math.max(0, Number(count) || 0);
+    state.notif.incoming = n;
+    [menuBadge, sideFriendsBadge].forEach(function (el) {
+      if (!el) return;
+      el.textContent = n > 99 ? "99+" : String(n);
+      el.hidden = n <= 0;
+    });
+  }
+
+  function refreshFriendBadge() {
+    if (!REMOTE || !state.client || !state.account || state.notif.busy) return;
+    state.notif.busy = true;
+    state.client
+      .rpc("friend_list", { p_token: state.account.token })
+      .then(function (res) {
+        state.notif.busy = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) return;
+        setFriendBadge((data.incoming || []).length);
+      })
+      .catch(function (err) {
+        state.notif.busy = false;
+        console.warn("Notifications :", err);
+      });
+  }
+
+  function startNotifPoll() {
+    stopNotifPoll();
+    if (!REMOTE) return;
+    setFriendBadge(0);
+    refreshFriendBadge();
+    state.notif.timer = setInterval(refreshFriendBadge, 20000);
+  }
+
+  function stopNotifPoll() {
+    if (state.notif.timer) {
+      clearInterval(state.notif.timer);
+      state.notif.timer = null;
+    }
+    state.notif.busy = false;
+  }
+
+  function submitPassword(e) {
+    e.preventDefault();
+    if (!REMOTE || !state.client || !state.account || passwordSubmit.disabled) return;
+    passwordError.hidden = true;
+    passwordError.textContent = "";
+    var oldPw = passwordOld.value;
+    var newPw = passwordNew.value;
+    if (!oldPw) {
+      passwordError.textContent = "Entre ton mot de passe actuel.";
+      passwordError.hidden = false;
+      passwordOld.focus();
+      return;
+    }
+    if (newPw.length < 6) {
+      passwordError.textContent = "Le nouveau mot de passe doit faire au moins 6 caractères.";
+      passwordError.hidden = false;
+      passwordNew.focus();
+      return;
+    }
+    if (newPw.length > 72) {
+      passwordError.textContent = "Le nouveau mot de passe doit faire au plus 72 caractères.";
+      passwordError.hidden = false;
+      passwordNew.focus();
+      return;
+    }
+    passwordSubmit.disabled = true;
+    state.client
+      .rpc("account_change_password", {
+        p_token: state.account.token,
+        p_old_password: oldPw,
+        p_new_password: newPw
+      })
+      .then(function (res) {
+        passwordSubmit.disabled = false;
+        if (res.error) throw res.error;
+        var data = res.data || {};
+        if (data.error) {
+          if (/^Session/.test(data.error)) {
+            lostSession(data.error);
+            return;
+          }
+          passwordError.textContent = data.error;
+          passwordError.hidden = false;
+          return;
+        }
+        passwordOld.value = "";
+        passwordNew.value = "";
+        passwordForm.hidden = true;
+        toast("Mot de passe changé.");
+      })
+      .catch(function (err) {
+        passwordSubmit.disabled = false;
+        console.warn("Mot de passe :", err);
+        passwordError.textContent = "Connexion au serveur impossible. Réessaie.";
+        passwordError.hidden = false;
+      });
+  }
+
   function bindUI() {
     buildPalette();
     customColorEl.value = state.color;
@@ -4158,6 +4817,34 @@
       applySelection("delete");
     });
     selCancelBtn.addEventListener("click", clearSelection);
+
+    waypointToggle.addEventListener("click", function () {
+      if (state.waypoints.panelOpen) closeWaypointPanel();
+      else openWaypointPanel();
+    });
+    waypointClose.addEventListener("click", closeWaypointPanel);
+    waypointForm.addEventListener("submit", submitWaypoint);
+    reactHeart.addEventListener("click", function () {
+      reactToBoardItem("heart");
+    });
+    reactThumb.addEventListener("click", function () {
+      reactToBoardItem("thumb");
+    });
+    profilePasswordToggle.addEventListener("click", function () {
+      passwordError.hidden = true;
+      passwordError.textContent = "";
+      passwordForm.hidden = !passwordForm.hidden;
+      if (!passwordForm.hidden) passwordOld.focus();
+    });
+    passwordCancel.addEventListener("click", function () {
+      passwordForm.hidden = true;
+      passwordOld.value = "";
+      passwordNew.value = "";
+    });
+    passwordForm.addEventListener("submit", submitPassword);
+    setInterval(function () {
+      if (currentView() === "pixel") loadPixelStats();
+    }, 15000);
 
     zoomInBtn.addEventListener("click", function () {
       if (currentView() === "board") bZoomCenter(1.25);
@@ -4350,6 +5037,7 @@
     window.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
         if (state.sideOpen) closeSidePanel();
+        if (state.waypoints.panelOpen) closeWaypointPanel();
         if (!expModal.hidden) closeExpModal();
         if (!boardViewModal.hidden) closeBoardView();
         if (!boardModal.hidden) {
@@ -4478,6 +5166,7 @@
         openAccountModal("signup");
       }
       updateZoomLabel();
+      loadPixelStats();
       requestDraw();
       return;
     }
