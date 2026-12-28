@@ -32,10 +32,20 @@ python3 -m http.server 8000
 
 Puis ouvre `http://localhost:8000` dans ton navigateur.
 
-## Mettre le site en ligne gratuitement
+## Le site est en ligne (GitHub Pages, gratuit)
 
-- **Netlify Drop** : va sur `https://app.netlify.com/drop` et glisse le dossier `mon-site` dans la page. Pas de compte requis pour un aperçu.
-- **GitHub Pages** : crée un dépôt GitHub, ajoute ces fichiers, puis active Pages dans les réglages du dépôt.
-- **Cloudflare Pages** : compte gratuit, connecte un dépôt ou envoie le dossier.
+Adresse : https://niakoakatsuki2-netizen.github.io/mon-site/
+
+Dépôt : https://github.com/niakoakatsuki2-netizen/mon-site
+
+Après chaque modification, envoie-la sur GitHub pour mettre le site à jour :
+
+```bash
+git add -A
+git commit -m "Description du changement"
+git push
+```
+
+Le site en ligne se met à jour tout seul après une minute environ.
 
 Plus tard, tu peux ajouter un nom de domaine, des statistiques ou un formulaire de contact.
