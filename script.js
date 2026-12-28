@@ -1,5 +1,904 @@
-// Point d'entrée du JavaScript. Ajoute ton code ici.
-document.addEventListener("DOMContentLoaded", () => {
-  const year = document.getElementById("year");
-  if (year) year.textContent = new Date().getFullYear();
-});
+(function () {
+  "use strict";
+
+  var CONFIG = window.SITE_CONFIG || {};
+  var HAS_SDK = typeof window.supabase !== "undefined" && window.supabase && typeof window.supabase.createClient === "function";
+  var REMOTE = Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey && HAS_SDK);
+
+  var COLORS = [
+    "#000000", "#ffffff", "#9ca3af", "#ef4444", "#f97316", "#f59e0b",
+    "#fde047", "#22c55e", "#14b8a6", "#38bdf8", "#3b82f6", "#6366f1",
+    "#a855f7", "#ec4899", "#92400e", "#f9a8d4"
+  ];
+  var STORAGE_LOCAL = "pixel-local-data";
+  var STORAGE_PSEUDO = "pixel-pseudo";
+  var MIN_SCALE = 3;
+  var MAX_SCALE = 96;
+  var DEFAULT_SCALE = 24;
+  var MAX_COORD = 1000000;
+  var FLUSH_DELAY = 250;
+
+  function $(sel) {
+    return document.querySelector(sel);
+  }
+
+  function storageGet(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (err) {
+      /* stockage indisponible : on ignore */
+    }
+  }
+
+  var canvas = $("#canvas");
+  var ctx = canvas.getContext("2d");
+  var wrap = $("#canvas-wrap");
+  var paletteEl = $("#palette");
+  var customColorEl = $("#custom-color");
+  var eraserBtn = $("#eraser");
+  var pseudoBtn = $("#pseudo-btn");
+  var zoomLabel = $("#zoom-label");
+  var zoomInBtn = $("#zoom-in");
+  var zoomOutBtn = $("#zoom-out");
+  var resetViewBtn = $("#reset-view");
+  var statusEl = $("#status");
+  var tipEl = $("#tip");
+  var modal = $("#pseudo-modal");
+  var pseudoForm = $("#pseudo-form");
+  var pseudoInput = $("#pseudo-input");
+  var pseudoCancel = $("#pseudo-cancel");
+  var pseudoTitle = $("#pseudo-title");
+
+  var state = {
+    pixels: new Map(),
+    cam: { x: 0, y: 0, scale: DEFAULT_SCALE },
+    tool: "paint",
+    color: COLORS[3],
+    pseudo: storageGet(STORAGE_PSEUDO) || "",
+    viewW: 0,
+    viewH: 0,
+    viewInit: false,
+    pointerInside: false,
+    spaceDown: false,
+    gesture: null,
+    pending: new Map(),
+    pendingDeletes: new Set(),
+    flushTimer: null,
+    flushRetry: null,
+    saveTimer: null,
+    client: null,
+    status: REMOTE ? "connecting" : "local"
+  };
+
+  var active = new Map();
+  var rafId = 0;
+
+  function keyOf(x, y) {
+    return x + "," + y;
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function requestDraw() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(function () {
+      rafId = 0;
+      draw();
+    });
+  }
+
+  /* ---------- Affichage ---------- */
+
+  function resizeCanvas() {
+    var rect = wrap.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    state.viewW = rect.width;
+    state.viewH = rect.height;
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    canvas.style.width = rect.width + "px";
+    canvas.style.height = rect.height + "px";
+    if (!state.viewInit && rect.width > 0 && rect.height > 0) {
+      state.viewInit = true;
+      state.cam.x = rect.width / 2;
+      state.cam.y = rect.height / 2;
+    }
+    updateZoomLabel();
+    requestDraw();
+  }
+
+  function draw() {
+    var dpr = window.devicePixelRatio || 1;
+    var w = state.viewW;
+    var h = state.viewH;
+    if (!w || !h) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#0b1220";
+    ctx.fillRect(0, 0, w, h);
+
+    var s = state.cam.scale;
+    var ox = state.cam.x;
+    var oy = state.cam.y;
+    var minX = Math.floor((0 - ox) / s);
+    var maxX = Math.floor((w - ox) / s);
+    var minY = Math.floor((0 - oy) / s);
+    var maxY = Math.floor((h - oy) / s);
+
+    // Grille
+    if (s >= 6) {
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.13)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var gx = minX; gx <= maxX + 1; gx++) {
+        var lx = Math.round(ox + gx * s) + 0.5;
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, h);
+      }
+      for (var gy = minY; gy <= maxY + 1; gy++) {
+        var ly = Math.round(oy + gy * s) + 0.5;
+        ctx.moveTo(0, ly);
+        ctx.lineTo(w, ly);
+      }
+      ctx.stroke();
+    }
+
+    // Axes du point (0, 0)
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    var ax = Math.round(ox) + 0.5;
+    var ay = Math.round(oy) + 0.5;
+    if (ax >= 0 && ax <= w) {
+      ctx.moveTo(ax, 0);
+      ctx.lineTo(ax, h);
+    }
+    if (ay >= 0 && ay <= h) {
+      ctx.moveTo(0, ay);
+      ctx.lineTo(w, ay);
+    }
+    ctx.stroke();
+
+    // Pixels
+    state.pixels.forEach(function (p) {
+      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(ox + p.x * s, oy + p.y * s, s, s);
+    });
+
+    // Aperçu de la case sous le curseur
+    if (state.pointerInside && !state.gesture && s >= 3) {
+      var c = cellAt(state.pointerX, state.pointerY);
+      if (c && state.pointerType !== "touch") {
+        var px = ox + c.x * s;
+        var py = oy + c.y * s;
+        if (state.tool === "paint") {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = state.color;
+          ctx.fillRect(px, py, s, s);
+          ctx.globalAlpha = 1;
+        }
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+        ctx.lineWidth = Math.max(1, Math.min(2, s / 12));
+        ctx.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1);
+      }
+    }
+  }
+
+  function updateZoomLabel() {
+    zoomLabel.textContent = Math.round((state.cam.scale / DEFAULT_SCALE) * 100) + " %";
+  }
+
+  /* ---------- Coordonnées ---------- */
+
+  function localPoint(e) {
+    var rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function cellAt(px, py) {
+    var s = state.cam.scale;
+    var x = Math.floor((px - state.cam.x) / s);
+    var y = Math.floor((py - state.cam.y) / s);
+    if (Math.abs(x) > MAX_COORD || Math.abs(y) > MAX_COORD) return null;
+    return { x: x, y: y };
+  }
+
+  /* ---------- Statut ---------- */
+
+  function setStatus(status) {
+    state.status = status;
+    var labels = {
+      local: "Mode local",
+      connecting: "Connexion…",
+      online: "En ligne",
+      offline: "Hors ligne"
+    };
+    statusEl.textContent = labels[status] || status;
+    statusEl.className = "status status--" + status;
+  }
+
+  /* ---------- Enregistrement des pixels ---------- */
+
+  function paintCell(x, y) {
+    if (Math.abs(x) > MAX_COORD || Math.abs(y) > MAX_COORD) return;
+    var key = keyOf(x, y);
+
+    if (state.tool === "erase") {
+      var had = state.pixels.delete(key);
+      var wasPending = state.pending.delete(key);
+      if (!had && !wasPending) return;
+      state.pendingDeletes.add(key);
+    } else {
+      if (!state.pseudo) return;
+      var existing = state.pixels.get(key);
+      if (existing && existing.color === state.color && existing.author === state.pseudo) return;
+      var row = {
+        x: x,
+        y: y,
+        color: state.color,
+        author: state.pseudo,
+        updated_at: new Date().toISOString()
+      };
+      state.pixels.set(key, row);
+      state.pendingDeletes.delete(key);
+      state.pending.set(key, row);
+    }
+
+    if (!REMOTE) {
+      scheduleLocalSave();
+    } else {
+      scheduleFlush();
+    }
+    requestDraw();
+  }
+
+  function paintLine(x0, y0, x1, y1) {
+    var dx = Math.abs(x1 - x0);
+    var sx = x0 < x1 ? 1 : -1;
+    var dy = -Math.abs(y1 - y0);
+    var sy = y0 < y1 ? 1 : -1;
+    var err = dx + dy;
+    for (;;) {
+      paintCell(x0, y0);
+      if (x0 === x1 && y0 === y1) break;
+      var e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        x0 += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        y0 += sy;
+      }
+    }
+  }
+
+  function scheduleLocalSave() {
+    if (state.saveTimer) return;
+    state.saveTimer = setTimeout(function () {
+      state.saveTimer = null;
+      var arr = [];
+      state.pixels.forEach(function (row) {
+        arr.push({ x: row.x, y: row.y, color: row.color, author: row.author });
+      });
+      storageSet(STORAGE_LOCAL, JSON.stringify(arr));
+    }, 300);
+  }
+
+  function loadLocal() {
+    var raw = storageGet(STORAGE_LOCAL);
+    if (!raw) return;
+    try {
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (row) {
+        if (!row) return;
+        if (typeof row.x !== "number" || typeof row.y !== "number") return;
+        if (typeof row.color !== "string" || typeof row.author !== "string") return;
+        state.pixels.set(keyOf(row.x, row.y), {
+          x: row.x,
+          y: row.y,
+          color: row.color,
+          author: row.author
+        });
+      });
+    } catch (err) {
+      /* données locales illisibles : on repart de zéro */
+    }
+  }
+
+  /* ---------- Envoi vers Supabase ---------- */
+
+  function scheduleFlush() {
+    if (!state.client) return;
+    if (state.flushTimer) return;
+    state.flushTimer = setTimeout(function () {
+      state.flushTimer = null;
+      flush();
+    }, FLUSH_DELAY);
+  }
+
+  function flush() {
+    if (!state.client) return;
+    if (state.pending.size === 0 && state.pendingDeletes.size === 0) return;
+
+    var rows = [];
+    state.pending.forEach(function (row) {
+      rows.push(row);
+    });
+    var dels = [];
+    state.pendingDeletes.forEach(function (key) {
+      dels.push(key);
+    });
+    state.pending.clear();
+    state.pendingDeletes.clear();
+
+    var work = Promise.resolve();
+
+    if (rows.length) {
+      work = work.then(function () {
+        return state.client
+          .from("pixels")
+          .upsert(rows, { onConflict: "x,y" })
+          .then(function (res) {
+            if (res.error) throw res.error;
+          });
+      });
+    }
+
+    dels.forEach(function (key) {
+      var parts = key.split(",");
+      work = work.then(function () {
+        return state.client
+          .from("pixels")
+          .delete()
+          .eq("x", Number(parts[0]))
+          .eq("y", Number(parts[1]))
+          .then(function (res) {
+            if (res.error) throw res.error;
+          });
+      });
+    });
+
+    work
+      .then(function () {
+        if (state.status === "offline" || state.status === "connecting") {
+          setStatus("online");
+        }
+      })
+      .catch(function (err) {
+        console.warn("Envoi impossible :", err);
+        setStatus("offline");
+        rows.forEach(function (row) {
+          var key = keyOf(row.x, row.y);
+          if (!state.pending.has(key)) state.pending.set(key, row);
+        });
+        dels.forEach(function (key) {
+          if (!state.pending.has(key)) state.pendingDeletes.add(key);
+        });
+        if (!state.flushRetry) {
+          state.flushRetry = setTimeout(function () {
+            state.flushRetry = null;
+            flush();
+          }, 3000);
+        }
+      });
+  }
+
+  function applyRemoteRow(row) {
+    if (!row || typeof row.x !== "number" || typeof row.y !== "number") return;
+    var key = keyOf(row.x, row.y);
+    if (state.pending.has(key) || state.pendingDeletes.has(key)) return;
+    state.pixels.set(key, { x: row.x, y: row.y, color: row.color, author: row.author });
+    requestDraw();
+  }
+
+  function initRemote() {
+    setStatus("connecting");
+    state.client = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+
+    // Charger tous les pixels (par pages de 1000)
+    var PAGE = 1000;
+    var from = 0;
+    function loadPage() {
+      return state.client
+        .from("pixels")
+        .select("x,y,color,author")
+        .order("x", { ascending: true })
+        .order("y", { ascending: true })
+        .range(from, from + PAGE - 1)
+        .then(function (res) {
+          if (res.error) throw res.error;
+          var data = res.data || [];
+          data.forEach(applyRemoteRow);
+          from += data.length;
+          if (data.length === PAGE) return loadPage();
+          return null;
+        });
+    }
+
+    loadPage()
+      .then(function () {
+        setStatus("online");
+        requestDraw();
+      })
+      .catch(function (err) {
+        console.error("Chargement impossible :", err);
+        setStatus("offline");
+      });
+
+    // Temps réel
+    state.client
+      .channel("pixels-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "pixels" },
+        function (payload) {
+          if (payload.eventType === "DELETE") {
+            var old = payload.old || {};
+            if (typeof old.x === "number" && typeof old.y === "number") {
+              var key = keyOf(old.x, old.y);
+              if (!state.pending.has(key)) {
+                state.pixels.delete(key);
+                requestDraw();
+              }
+            }
+          } else {
+            applyRemoteRow(payload.new);
+          }
+        }
+      )
+      .subscribe(function (status) {
+        if (status === "SUBSCRIBED") {
+          setStatus("online");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          if (state.status === "online") setStatus("offline");
+        }
+      });
+  }
+
+  /* ---------- Souris et tactile ---------- */
+
+  function openPseudoModal(required) {
+    pseudoTitle.textContent = state.pseudo ? "Change ton pseudo" : "Quel est ton pseudo ?";
+    pseudoInput.value = state.pseudo;
+    pseudoCancel.hidden = Boolean(required) || !state.pseudo;
+    modal.hidden = false;
+    setTimeout(function () {
+      pseudoInput.focus();
+      pseudoInput.select();
+    }, 30);
+  }
+
+  function closePseudoModal() {
+    modal.hidden = true;
+  }
+
+  function savePseudo(value) {
+    var clean = String(value || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+    if (!clean) return false;
+    state.pseudo = clean;
+    storageSet(STORAGE_PSEUDO, clean);
+    pseudoBtn.textContent = "Pseudo : " + clean;
+    pseudoBtn.classList.remove("pseudo-btn--empty");
+    pseudoBtn.title = "Changer de pseudo";
+    return true;
+  }
+
+  function ensurePseudo() {
+    if (state.pseudo) return true;
+    openPseudoModal(true);
+    return false;
+  }
+
+  function startDraw(x, y) {
+    if (!ensurePseudo()) return;
+    var c = cellAt(x, y);
+    if (!c) return;
+    state.gesture = { type: "draw", x: c.x, y: c.y };
+    canvas.classList.add("is-drawing");
+    paintCell(c.x, c.y);
+  }
+
+  function continueDraw(x, y) {
+    if (!state.gesture || state.gesture.type !== "draw") return;
+    var c = cellAt(x, y);
+    if (!c) return;
+    if (c.x === state.gesture.x && c.y === state.gesture.y) return;
+    paintLine(state.gesture.x, state.gesture.y, c.x, c.y);
+    state.gesture.x = c.x;
+    state.gesture.y = c.y;
+  }
+
+  function startPan(x, y) {
+    state.gesture = { type: "pan", x: x, y: y, camX: state.cam.x, camY: state.cam.y };
+    canvas.classList.add("is-panning");
+  }
+
+  function continuePan(x, y) {
+    if (!state.gesture || state.gesture.type !== "pan") return;
+    state.cam.x = state.gesture.camX + (x - state.gesture.x);
+    state.cam.y = state.gesture.camY + (y - state.gesture.y);
+    requestDraw();
+  }
+
+  function startPinch() {
+    var pts = [];
+    active.forEach(function (p) {
+      pts.push(p);
+    });
+    if (pts.length < 2) return;
+    var a = pts[0];
+    var b = pts[1];
+    var midX = (a.x + b.x) / 2;
+    var midY = (a.y + b.y) / 2;
+    var s = state.cam.scale;
+    state.gesture = {
+      type: "pinch",
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      worldX: (midX - state.cam.x) / s,
+      worldY: (midY - state.cam.y) / s,
+      scale: s
+    };
+    canvas.classList.remove("is-drawing");
+    requestDraw();
+  }
+
+  function continuePinch() {
+    var pts = [];
+    active.forEach(function (p) {
+      pts.push(p);
+    });
+    if (pts.length < 2 || !state.gesture || state.gesture.type !== "pinch") return;
+    var a = pts[0];
+    var b = pts[1];
+    var midX = (a.x + b.x) / 2;
+    var midY = (a.y + b.y) / 2;
+    var g = state.gesture;
+    var factor = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / g.dist;
+    var newScale = clamp(g.scale * factor, MIN_SCALE, MAX_SCALE);
+    state.cam.scale = newScale;
+    state.cam.x = midX - g.worldX * newScale;
+    state.cam.y = midY - g.worldY * newScale;
+    updateZoomLabel();
+    requestDraw();
+  }
+
+  function endGesture() {
+    state.gesture = null;
+    canvas.classList.remove("is-drawing", "is-panning");
+    hideTip();
+    requestDraw();
+  }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.target !== canvas) return;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* ignore */
+    }
+    var pt = localPoint(e);
+    active.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType });
+
+    if (e.pointerType === "touch") {
+      if (active.size === 1) {
+        startDraw(pt.x, pt.y);
+      } else if (active.size === 2) {
+        state.gesture = null;
+        startPinch();
+      }
+      return;
+    }
+
+    if (e.button === 2 || e.button === 1 || state.spaceDown) {
+      startPan(pt.x, pt.y);
+    } else if (e.button === 0) {
+      startDraw(pt.x, pt.y);
+    }
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    var pt = localPoint(e);
+    if (active.has(e.pointerId)) {
+      active.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType });
+    }
+    state.pointerX = pt.x;
+    state.pointerY = pt.y;
+    state.pointerType = e.pointerType;
+    state.pointerInside = true;
+
+    if (state.gesture) {
+      if (state.gesture.type === "draw") {
+        continueDraw(pt.x, pt.y);
+      } else if (state.gesture.type === "pan") {
+        continuePan(pt.x, pt.y);
+      } else if (state.gesture.type === "pinch") {
+        continuePinch();
+      }
+      hideTip();
+      requestDraw();
+      return;
+    }
+
+    if (e.pointerType !== "touch") updateTip(pt.x, pt.y);
+    requestDraw();
+  });
+
+  function releasePointer(e) {
+    active.delete(e.pointerId);
+    if (state.gesture && state.gesture.type === "pinch") {
+      if (active.size === 0) endGesture();
+      return;
+    }
+    if (state.gesture && state.gesture.type !== "pinch") endGesture();
+  }
+
+  canvas.addEventListener("pointerup", releasePointer);
+  canvas.addEventListener("pointercancel", releasePointer);
+
+  canvas.addEventListener("pointerleave", function () {
+    state.pointerInside = false;
+    hideTip();
+    requestDraw();
+  });
+
+  canvas.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    function (e) {
+      e.preventDefault();
+      var pt = localPoint(e);
+      var factor = Math.exp(-e.deltaY * 0.0015);
+      zoomAt(pt.x, pt.y, factor);
+    },
+    { passive: false }
+  );
+
+  function zoomAt(px, py, factor) {
+    var s = state.cam.scale;
+    var newScale = clamp(s * factor, MIN_SCALE, MAX_SCALE);
+    if (newScale === s) return;
+    var wx = (px - state.cam.x) / s;
+    var wy = (py - state.cam.y) / s;
+    state.cam.scale = newScale;
+    state.cam.x = px - wx * newScale;
+    state.cam.y = py - wy * newScale;
+    updateZoomLabel();
+    requestDraw();
+  }
+
+  function zoomCenter(factor) {
+    zoomAt(state.viewW / 2, state.viewH / 2, factor);
+  }
+
+  function resetView() {
+    state.cam.scale = DEFAULT_SCALE;
+    state.cam.x = state.viewW / 2;
+    state.cam.y = state.viewH / 2;
+    updateZoomLabel();
+    requestDraw();
+  }
+
+  /* ---------- Infobulle (auteur du pixel) ---------- */
+
+  function hideTip() {
+    if (!tipEl.hidden) tipEl.hidden = true;
+  }
+
+  function updateTip(px, py) {
+    if (!state.pointerInside) return;
+    if (state.gesture) {
+      hideTip();
+      return;
+    }
+    var c = cellAt(px, py);
+    if (!c) {
+      hideTip();
+      return;
+    }
+    var p = state.pixels.get(keyOf(c.x, c.y));
+    if (!p) {
+      hideTip();
+      return;
+    }
+    var sw = document.createElement("span");
+    sw.className = "tip-swatch";
+    sw.style.background = p.color;
+    var label = document.createElement("span");
+    label.textContent = "(" + c.x + ", " + c.y + ") · " + p.author;
+    tipEl.innerHTML = "";
+    tipEl.appendChild(sw);
+    tipEl.appendChild(label);
+    tipEl.hidden = false;
+    var tw = tipEl.offsetWidth;
+    var th = tipEl.offsetHeight;
+    var x = px + 12;
+    var y = py + 12;
+    if (x + tw > state.viewW - 4) x = px - tw - 12;
+    if (y + th > state.viewH - 4) y = py - th - 12;
+    tipEl.style.left = Math.max(4, x) + "px";
+    tipEl.style.top = Math.max(4, y) + "px";
+  }
+
+  /* ---------- Interface ---------- */
+
+  function buildPalette() {
+    COLORS.forEach(function (color) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch";
+      btn.style.background = color;
+      btn.title = color;
+      btn.setAttribute("aria-label", "Couleur " + color);
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", function () {
+        state.color = color;
+        state.tool = "paint";
+        customColorEl.value = color;
+        refreshToolButtons();
+      });
+      paletteEl.appendChild(btn);
+    });
+  }
+
+  function refreshToolButtons() {
+    var swatches = paletteEl.querySelectorAll(".swatch");
+    swatches.forEach(function (btn) {
+      var isCurrent = state.tool === "paint" && btn.title.toLowerCase() === state.color.toLowerCase();
+      btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
+    });
+    eraserBtn.setAttribute("aria-pressed", state.tool === "erase" ? "true" : "false");
+    requestDraw();
+  }
+
+  function bindUI() {
+    buildPalette();
+    customColorEl.value = state.color;
+    refreshToolButtons();
+
+    customColorEl.addEventListener("input", function () {
+      state.color = customColorEl.value;
+      state.tool = "paint";
+      refreshToolButtons();
+    });
+
+    eraserBtn.addEventListener("click", function () {
+      state.tool = state.tool === "erase" ? "paint" : "erase";
+      refreshToolButtons();
+    });
+
+    zoomInBtn.addEventListener("click", function () {
+      zoomCenter(1.25);
+    });
+
+    zoomOutBtn.addEventListener("click", function () {
+      zoomCenter(0.8);
+    });
+
+    resetViewBtn.addEventListener("click", resetView);
+
+    pseudoBtn.addEventListener("click", function () {
+      openPseudoModal(false);
+    });
+
+    pseudoCancel.addEventListener("click", closePseudoModal);
+
+    pseudoForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (savePseudo(pseudoInput.value)) {
+        closePseudoModal();
+      } else {
+        pseudoInput.focus();
+      }
+    });
+
+    pseudoInput.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !pseudoCancel.hidden) closePseudoModal();
+    });
+
+    window.addEventListener("keydown", function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea") return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!state.spaceDown) {
+          state.spaceDown = true;
+          canvas.classList.add("is-space");
+        }
+        return;
+      }
+      if (e.key === "+" || e.key === "=") {
+        zoomCenter(1.25);
+      } else if (e.key === "-") {
+        zoomCenter(0.8);
+      } else if (e.key === "0") {
+        resetView();
+      } else if (e.key === "e" || e.key === "E") {
+        state.tool = state.tool === "erase" ? "paint" : "erase";
+        refreshToolButtons();
+      } else if (e.key === "Escape") {
+        if (!modal.hidden && !pseudoCancel.hidden) closePseudoModal();
+      }
+    });
+
+    window.addEventListener("keyup", function (e) {
+      if (e.code === "Space") {
+        state.spaceDown = false;
+        canvas.classList.remove("is-space");
+      }
+    });
+
+    window.addEventListener("blur", function () {
+      state.spaceDown = false;
+      canvas.classList.remove("is-space");
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    if (window.ResizeObserver) {
+      new ResizeObserver(resizeCanvas).observe(wrap);
+    }
+
+    window.addEventListener("online", function () {
+      if (REMOTE && state.status === "offline") {
+        if (state.pending.size || state.pendingDeletes.size) scheduleFlush();
+      }
+    });
+    window.addEventListener("offline", function () {
+      if (REMOTE) setStatus("offline");
+    });
+
+    window.addEventListener("beforeunload", function () {
+      if (REMOTE && state.client && (state.pending.size || state.pendingDeletes.size)) {
+        flush();
+      }
+    });
+  }
+
+  /* ---------- Démarrage ---------- */
+
+  function init() {
+    bindUI();
+    if (state.pseudo) {
+      pseudoBtn.textContent = "Pseudo : " + state.pseudo;
+      pseudoBtn.classList.remove("pseudo-btn--empty");
+      pseudoBtn.title = "Changer de pseudo";
+    }
+    resizeCanvas();
+    setStatus(REMOTE ? "connecting" : "local");
+
+    if (REMOTE) {
+      initRemote();
+    } else {
+      loadLocal();
+      requestDraw();
+    }
+
+    if (!state.pseudo) {
+      openPseudoModal(true);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

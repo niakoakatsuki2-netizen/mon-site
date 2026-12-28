@@ -1,44 +1,40 @@
-# Mon site
+# Pixel libre
 
-Base vide, prête à remplir. Tout est en HTML, CSS et JavaScript simples.
+Toile de pixels infinie. Chaque visiteur entre un pseudo, dessine, et le nom
+du dessinateur est attaché à chaque pixel.
+
+## Adresse
+
+https://niakoakatsuki2-netizen.github.io/mon-site/
 
 ## Structure
 
-- `index.html` : page d'accueil vide, avec des emplacements commentés
-- `styles.css` : styles et couleurs (change les couleurs dans `:root`)
-- `script.js` : JavaScript (vide pour l'instant)
+- `index.html` : page du canevas
+- `styles.css` : styles de l'interface
+- `script.js` : dessin, zoom, déplacement, pseudo, enregistrement
+- `config.js` : adresse et clé du stockage en ligne (Supabase)
+- `supabase-setup.sql` : script SQL à lancer une fois dans Supabase
 - `README.md` : ce fichier
 
-## Ajouter du contenu
+## Comment ça marche
 
-Ouvre `index.html`. Copie le modèle de section commenté dans `<main>` et remplis-le :
+- **Sans configuration** (`config.js` vide) : le site fonctionne en « mode local ».
+  Les pixels restent dans le navigateur de chaque personne.
+- **Avec Supabase** : les pixels sont partagés entre tous les visiteurs en direct.
+  C'est le mode prévu pour le site en ligne.
 
-```html
-<section class="section">
-  <h1>Titre</h1>
-  <p>Texte.</p>
-</section>
-```
+## Stockage partagé (Supabase, gratuit)
 
-Pour ajouter une page, copie `index.html` sous un autre nom (ex. `a-propos.html`) et ajoute un lien dans `<nav>`.
+1. Créer un projet sur https://supabase.com (offre Free, sans carte bancaire).
+2. Dans **SQL Editor**, exécuter le contenu de `supabase-setup.sql`.
+3. Dans **Project Settings > API Keys**, copier l'URL du projet et la clé
+   `anon public`, puis les coller dans `config.js`.
+4. Envoyer les fichiers sur GitHub : le site partagé est en ligne.
 
-## Voir le site sur ton ordinateur
+Note : un projet Supabase gratuit se met en pause après une semaine sans
+visite. Il suffit alors de le réactiver depuis le tableau de bord Supabase.
 
-Double-clique sur `index.html`, ou lance dans ce dossier :
-
-```bash
-python3 -m http.server 8000
-```
-
-Puis ouvre `http://localhost:8000` dans ton navigateur.
-
-## Le site est en ligne (GitHub Pages, gratuit)
-
-Adresse : https://niakoakatsuki2-netizen.github.io/mon-site/
-
-Dépôt : https://github.com/niakoakatsuki2-netizen/mon-site
-
-Après chaque modification, envoie-la sur GitHub pour mettre le site à jour :
+## Mettre le site à jour
 
 ```bash
 git add -A
@@ -46,6 +42,4 @@ git commit -m "Description du changement"
 git push
 ```
 
-Le site en ligne se met à jour tout seul après une minute environ.
-
-Plus tard, tu peux ajouter un nom de domaine, des statistiques ou un formulaire de contact.
+Le site en ligne se met à jour seul après une minute environ.

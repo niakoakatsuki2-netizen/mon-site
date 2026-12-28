@@ -2,40 +2,64 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mon site</title>
-  <meta name="description" content="">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Pixel libre — toile infinie</title>
+  <meta name="description" content="Toile de pixels infinie : dessine et signe tes pixels avec ton pseudo.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <!-- EN-TÊTE : ajoute ton logo ou ton nom ici -->
-  <header class="site-header">
-    <a href="index.html" class="site-title">Mon site</a>
-    <nav class="site-nav">
-      <!-- Ajoute des liens vers d'autres pages ici, par exemple :
-      <a href="a-propos.html">À propos</a>
-      -->
-    </nav>
-  </header>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">Pixel libre</span>
+      </div>
 
-  <!-- CONTENU : ajoute tes sections ici, une par bloc <section> -->
-  <main class="site-main">
+      <div class="tools" role="toolbar" aria-label="Outils de dessin">
+        <div id="palette" class="palette" aria-label="Couleurs"></div>
+        <label class="custom-color" title="Couleur personnalisée">
+          <input id="custom-color" type="color" value="#ef4444" aria-label="Couleur personnalisée">
+          <span aria-hidden="true">+</span>
+        </label>
+        <button id="eraser" class="tool-btn" type="button" aria-pressed="false" title="Gomme : efface un pixel">Gomme</button>
+      </div>
 
-    <!-- Exemple de section prête à remplir (copie-la pour en ajouter d'autres) :
-    <section class="section">
-      <h1>Titre</h1>
-      <p>Texte.</p>
-    </section>
-    -->
+      <div class="view-tools">
+        <button id="zoom-out" class="tool-btn" type="button" aria-label="Dézoomer">−</button>
+        <span id="zoom-label" class="zoom-label">100 %</span>
+        <button id="zoom-in" class="tool-btn" type="button" aria-label="Zoomer">+</button>
+        <button id="reset-view" class="tool-btn" type="button" title="Recentrer sur le point de départ">Recentrer</button>
+      </div>
 
-  </main>
+      <button id="pseudo-btn" class="pseudo-btn pseudo-btn--empty" type="button">Choisir un pseudo</button>
+    </header>
 
-  <!-- PIED DE PAGE : ajoute tes mentions, réseaux, contact ici -->
-  <footer class="site-footer">
-    <p>&copy; <span id="year"></span></p>
-  </footer>
+    <main id="canvas-wrap">
+      <canvas id="canvas" aria-label="Canevas de pixels"></canvas>
+      <div id="tip" class="tip" hidden></div>
+      <div id="status" class="status status--local" role="status">Mode local</div>
+      <p class="hint">
+        <span class="hint-mouse">Clic gauche : dessiner · Clic droit ou Espace + glisser : déplacer · Molette : zoomer</span>
+        <span class="hint-touch">Un doigt : dessiner · Deux doigts : déplacer et zoomer</span>
+      </p>
+    </main>
+  </div>
 
+  <div id="pseudo-modal" class="modal" hidden>
+    <form id="pseudo-form" class="modal-card" autocomplete="off">
+      <h2 id="pseudo-title">Quel est ton pseudo ?</h2>
+      <p class="modal-text">Il sera affiché sur les pixels que tu dessines.</p>
+      <input id="pseudo-input" type="text" maxlength="24" minlength="1" required placeholder="Ex. : Alice" aria-label="Pseudo">
+      <div class="modal-actions">
+        <button id="pseudo-cancel" class="btn btn-ghost" type="button" hidden>Annuler</button>
+        <button class="btn btn-primary" type="submit">C'est parti</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
