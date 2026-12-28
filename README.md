@@ -30,9 +30,14 @@ https://niakoakatsuki2-netizen.github.io/mon-site/
   l'arrivée (avant le choix de la plateforme) et le compte sert pour toutes
   les plateformes. Un bouton de compte est aussi dans le menu.
   Le bouton « Plateformes » en haut à gauche ramène au menu.
-- **Discussion anonyme** : on crée un salon avec un nom (3 à 24 caractères)
+- **Discussion anonyme** : il faut un compte pour y aller (sans compte, la
+  fenêtre de compte s'ouvre, puis on entre après s'être connecté).
+  On crée un salon avec un nom (3 à 24 caractères)
   et un code secret (4 à 32 caractères). Pour inviter quelqu'un, il faut lui
   donner le nom et le code du salon ; il choisit « Rejoindre un salon ».
+  Le navigateur retient les salons déjà visités (« Mes salons ») avec leur
+  code, pour ce compte : un clic sur le salon permet d'y retourner sans
+  retaper le code. Si le salon n'existe plus, il disparaît de la liste.
   Dans le salon, on apparaît sous un surnom au hasard (« Anonyme 123 ») :
   les autres ne voient pas le nom du compte. Les messages sont lus toutes
   les 3 secondes environ. Un salon sans activité depuis 7 jours est supprimé
@@ -83,5 +88,5 @@ git push
 ```
 
 Le site en ligne se met à jour seul après une minute environ. Si tu changes
-`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=7`
+`styles.css`, `config.js` ou `script.js`, augmente aussi le numéro `?v=13`
 dans `index.html` pour que les navigateurs prennent la nouvelle version.

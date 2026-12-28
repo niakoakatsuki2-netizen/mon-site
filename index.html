@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Platfull — le réseau social créé par vous</title>
   <meta name="description" content="Platfull, le réseau social créé par vous : dessine sur une toile de pixels infinie et discute anonymement dans des salons privés.">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 
@@ -48,7 +48,12 @@
 
     <section id="chat-view" hidden>
       <div id="chat-join" class="chat-join">
-        <form id="chat-form" class="modal-card" autocomplete="off">
+        <div class="chat-join-inner">
+          <div id="chat-recent" class="chat-recent" hidden>
+            <p class="chat-recent-title">Mes salons</p>
+            <div id="chat-recent-list" class="chat-recent-list"></div>
+          </div>
+          <form id="chat-form" class="modal-card" autocomplete="off">
           <h2 id="chat-title">Créer un salon</h2>
           <p id="chat-text" class="modal-text">Choisis un nom et un code secrets. Partage-les à tes amis pour qu'ils rejoignent le salon.</p>
           <div id="chat-tabs" class="tabs" role="tablist" aria-label="Salon">
@@ -61,7 +66,8 @@
           <div class="modal-actions">
             <button id="chat-submit" class="btn btn-primary" type="submit">Créer le salon</button>
           </div>
-        </form>
+          </form>
+        </div>
       </div>
       <div id="chat-room" class="chat-room" hidden>
         <div class="chat-head">
@@ -143,7 +149,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=12"></script>
-  <script src="script.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="script.js?v=13"></script>
 </body>
 </html>
