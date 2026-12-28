@@ -200,7 +200,7 @@
     if (!w || !h) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#111118";
+    ctx.fillStyle = "#3d434a";
     ctx.fillRect(0, 0, w, h);
 
     var s = state.cam.scale;
